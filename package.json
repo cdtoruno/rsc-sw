@@ -1,11 +1,11 @@
 {
-  "name": "@ericrisco/rsc",
+  "name": "@cdtoruno/rsc-sw",
   "version": "4.2.1",
   "description": "A guided harness builder that turns your goal into a minimal, verified AI-agent setup using strict best practices.",
   "type": "module",
   "bin": {
-    "rsc": "scripts/rsc.js",
-    "rsc-install": "scripts/install-apply.js"
+    "rsc-sw": "scripts/rsc.js",
+    "rsc-sw-install": "scripts/install-apply.js"
   },
   "engines": {
     "node": ">=18"
@@ -58,17 +58,15 @@
   ],
   "license": "MIT",
   "author": "Eric Risco",
-  "homepage": "https://github.com/ericrisco/rsc-harness#readme",
+  "homepage": "https://github.com/cdtoruno/rsc-sw#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ericrisco/rsc-harness.git"
+    "url": "git+https://github.com/cdtoruno/rsc-sw.git"
   },
   "bugs": {
-    "url": "https://github.com/ericrisco/rsc-harness/issues"
+    "url": "https://github.com/cdtoruno/rsc-sw/issues"
   },
-  "publishConfig": {
-    "access": "public"
-  },
+  "private": true,
   "rscFixes": [
     {
       "fixedIn": "2.0.6",

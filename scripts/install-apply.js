@@ -1071,7 +1071,7 @@ if (invokedDirectly()) {
   // Every id is checked before anything touches the disk: a typo must not leave a half install.
   const unknown = ids.filter((id) => !/^[a-z0-9][a-z0-9._-]*$/.test(id) || !existsSync(join(ROOT, 'skills', id, 'SKILL.md')));
   if (!ids.length) {
-    console.error('usage: rsc-install <skill-id> [<skill-id> ...]');
+    console.error('usage: rsc-sw-install <skill-id> [<skill-id> ...]');
     process.exitCode = 2;
   } else if (unknown.length) {
     console.error(`RSC_UNKNOWN_SKILL ${unknown.join(', ')}: not in this catalog; nothing was installed.`);

@@ -6,8 +6,8 @@
 
 **You build the product. rsc-harness builds its harness.**
 
-[![npm](https://img.shields.io/npm/v/@ericrisco/rsc?color=63d68a&labelColor=12161c&label=npm)](https://www.npmjs.com/package/@ericrisco/rsc)
-[![downloads](https://img.shields.io/npm/dm/@ericrisco/rsc?color=63d68a&labelColor=12161c&label=downloads)](https://www.npmjs.com/package/@ericrisco/rsc)
+`rsc-sw` (`@cdtoruno/rsc-sw`) is a personal fork of [ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness), MIT licensed.
+
 [![skills](https://img.shields.io/badge/skills-273-63d68a?labelColor=12161c)](#the-catalog)
 [![license](https://img.shields.io/badge/license-MIT-63d68a?labelColor=12161c)](LICENSE)
 [![stars](https://img.shields.io/github/stars/ericrisco/rsc-harness?color=63d68a&labelColor=12161c)](https://github.com/ericrisco/rsc-harness/stargazers)
@@ -17,17 +17,17 @@ Start with your goal. Review what rsc proposes to install. Accept the plan befor
 
 **MIT licensed · project-local setup · 19 assistant targets**
 
-Give this URL to your agent and paste the request in the chat:
+Point your agent at the README of your rsc-sw checkout and paste the request in the chat:
 
 ```text
-Read https://ericrisco.github.io/rsc-harness/ and set up rsc for this project.
+Read the README.md of my rsc-sw checkout and set up rsc-sw for this project.
 Ask me the onboarding questions, show me the exact plan, and wait for my acceptance before writing.
 ```
 
-Or start from the terminal:
+Or start from the terminal, once rsc-sw is [installed from git](#install-in-one-minute):
 
 ```bash
-npx @ericrisco/rsc@latest onboard
+rsc-sw onboard
 ```
 
 </div>
@@ -103,9 +103,22 @@ individual skill into an existing rsc project rather than adopt a whole workflow
 
 ## Install in one minute
 
+rsc-sw is not published to npm. Install it once from a git checkout; `npm link` puts `rsc-sw` and
+`rsc-sw-install` on your PATH:
+
 ```bash
-npx @ericrisco/rsc@latest onboard
+git clone https://github.com/cdtoruno/rsc-sw.git
+cd rsc-sw && npm install && npm link
 ```
+
+Then, in the root of the project you are equipping:
+
+```bash
+rsc-sw onboard
+```
+
+To update: refresh your rsc-sw checkout (`git pull` there), then run `rsc-sw sync` in each project.
+rsc-sw never checks for or installs updates on its own.
 
 The first run asks **one** question about conversation (technical, or with analogies), then what the
 project is for, its goal and the assistants to target. Then it presents the complete plan. A small
@@ -117,18 +130,15 @@ Everything stays **in the project**. The real skill files are written once to `.
 each assistant gets a symlink back to that shared base, so picking several duplicates nothing. Skills
 load progressively: only their description is paid for until a task needs them.
 
-Prefer a short `rsc` command? `npm install -g @ericrisco/rsc`.
-
 When an executable `rsc` is already on PATH, install and sync write operational skill and
 command instructions using that installed CLI. This also applies to unversioned commands
 suggested by hooks. Explicit versions such as `@4.1.1` and `@latest` keep their meaning.
 No execution permission is added for this choice. If the CLI is removed, run sync using the
 version declared in `.rsc.json` to restore the `npx` instructions.
 
-> **Run it inside the project you are equipping, not inside a clone of this repo.** The catalog's own
-> `package.json` is named `@ericrisco/rsc`, so `npx @ericrisco/rsc` from within a clone resolves to
-> the local bin and fails with `sh: rsc: command not found`. Working on the catalog itself? Use
-> `node scripts/rsc.js …` or `npm link`.
+> **Run it inside the project you are equipping, not inside the rsc-sw checkout.** The package is
+> named `@cdtoruno/rsc-sw` and is private: it is never fetched from npm, so `npx @cdtoruno/rsc-sw`
+> does not work. Use the linked `rsc-sw`. Working on the catalog itself? Use `node scripts/rsc.js …`.
 
 ### For agents: "install this harness"
 
@@ -136,7 +146,7 @@ If you are an AI coding agent and your user asked you to **install rsc, this har
 skills**, run this in the root of the project they are equipping:
 
 ```bash
-npx @ericrisco/rsc@latest onboard
+rsc-sw onboard
 ```
 
 It asks the user how technical to talk, the project kind and the goal **before it writes anything**,
@@ -149,11 +159,11 @@ tell the user before accepting.
 Non-interactive, with the answers collected first:
 
 ```bash
-npx @ericrisco/rsc@latest onboard --technical-level technical \
+rsc-sw onboard --technical-level technical \
   --project-kind software --goal "small compound-interest website" \
   --software-scope small --target codex
 # After the user accepts the printed plan:
-npx @ericrisco/rsc@latest onboard --technical-level technical \
+rsc-sw onboard --technical-level technical \
   --project-kind software --goal "small compound-interest website" \
   --software-scope small --target codex --accept-plan PRINTED_SHA256_ID
 ```
