@@ -1,0 +1,478 @@
+// `rsc-sw roles` — the three-role layer's hard gates, end to end through the real CLI, with fake
+// `claude`/`codex` binaries (RSC_ROLES_EXECUTOR_CMD / RSC_ROLES_REVIEWER_CMD) so no quota is spent.
+// Every repo and every fake lives under a path with spaces. Spec: roles/README.md.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from './helpers/scratch.js';
+import * as G from '../scripts/lib/roles-gates.js';
+import { contarPruebas, lineasAnadidas } from '../scripts/lib/roles-precheck.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const RSC = join(ROOT, 'scripts', 'rsc.js');
+const FAKES = mkdtempSync(join(tmpdir(), 'roles fakes '));
+
+const FAKE_CLAUDE = join(FAKES, 'fake claude.mjs');
+writeFileSync(FAKE_CLAUDE, `
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { dirname } from 'node:path';
+const args = process.argv.slice(2);
+const input = readFileSync(0, 'utf8');
+const spf = args[args.indexOf('--system-prompt-file') + 1];
+const info = spf && existsSync(spf)
+  ? { spfMode: (statSync(spf).mode & 0o777).toString(8), spfHead: readFileSync(spf, 'utf8').split('\\n')[0] } : {};
+appendFileSync(process.env.FAKE_LOG, JSON.stringify({ rol: 'ejecutor', args, input, spf, ...info }) + '\\n');
+const accion = process.env.FAKE_EXEC || 'commit';
+const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'pipe' });
+if (accion === 'commit') {
+  const f = process.env.FAKE_FILE || 'src/feature.js';
+  mkdirSync(dirname(f), { recursive: true });
+  writeFileSync(f, 'module.exports = ' + Date.now() + ';\\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'fake executor');
+}
+if (accion === 'mutate') writeFileSync('README.md', 'mutated by a read-only planner\\n');
+process.stdout.write(process.env.FAKE_OUT || 'Estado: listo para revisión\\n');
+`);
+
+const FAKE_CODEX = join(FAKES, 'fake codex.mjs');
+writeFileSync(FAKE_CODEX, `
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const args = process.argv.slice(2);
+const input = readFileSync(0, 'utf8');
+appendFileSync(process.env.FAKE_LOG, JSON.stringify({ rol: 'revisor', args, input }) + '\\n');
+if (process.env.FAKE_REV_MUTATE) writeFileSync(join(args[args.indexOf('-C') + 1], 'README.md'), 'edited by the reviewer\\n');
+writeFileSync(args[args.indexOf('-o') + 1], process.env.FAKE_REVIEW || '');
+`);
+
+const g = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+const logOf = (dir) => `${dir}.log`;
+const tarea = (dir, id) => join(dir, '.rsc', 'roles', 'tareas', id);
+const estadoDe = (dir, id) => JSON.parse(readFileSync(join(tarea(dir, id), 'estado.json'), 'utf8'));
+const leer = (dir, id, f) => readFileSync(join(tarea(dir, id), f), 'utf8');
+const escribir = (dir, id, f, c) => writeFileSync(join(tarea(dir, id), f), c);
+const llamadas = (dir, rol) => (existsSync(logOf(dir)) ? readFileSync(logOf(dir), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  .filter((e) => !rol || e.rol === rol);
+
+function repo() {
+  const dir = mkdtempSync(join(tmpdir(), 'roles repo '));
+  g(dir, 'init', '-q', '-b', 'main');
+  mkdirSync(join(dir, 'src'));
+  mkdirSync(join(dir, 'test'));
+  writeFileSync(join(dir, 'README.md'), '# demo\n');
+  writeFileSync(join(dir, 'src', 'app.js'), 'module.exports = 1;\n');
+  writeFileSync(join(dir, 'test', 'app.test.js'), "const test = require('node:test');\nconst assert = require('node:assert');\ntest('suma', () => assert.equal(1 + 1, 2));\n");
+  g(dir, 'add', '-A');
+  g(dir, 'commit', '-q', '-m', 'base');
+  return dir;
+}
+
+function commit(dir, files, msg = 'cambio') {
+  for (const [f, c] of Object.entries(files)) {
+    if (c === null) { rmSync(join(dir, f), { force: true }); continue; }
+    mkdirSync(dirname(join(dir, f)), { recursive: true });
+    writeFileSync(join(dir, f), c);
+  }
+  g(dir, 'add', '-A');
+  g(dir, 'commit', '-q', '-m', msg);
+  return g(dir, 'rev-parse', 'HEAD');
+}
+
+function roles(dir, args, env = {}) {
+  const e = {
+    ...process.env,
+    RSC_ROLES_EXECUTOR_CMD: JSON.stringify([process.execPath, FAKE_CLAUDE]),
+    RSC_ROLES_REVIEWER_CMD: JSON.stringify([process.execPath, FAKE_CODEX]),
+    FAKE_LOG: logOf(dir),
+    ...env,
+  };
+  // The runner marks its children; a nested `node --test` (the project's tests) must not inherit it.
+  delete e.NODE_TEST_CONTEXT;
+  const r = spawnSync(process.execPath, [RSC, 'roles', ...args], { cwd: dir, env: e, encoding: 'utf8' });
+  return { code: r.status, out: r.stdout, err: r.stderr, all: `${r.stdout}\n${r.stderr}` };
+}
+
+const H = (id, prioridad = 'P1', verificado = true, ubicacion = 'src/app.js:1') => ({
+  id, prioridad, origen: 'nuevo', ubicacion, causa: 'c', demostracion: 'd', correccion: 'f', prueba_regresion: 'p', verificado,
+});
+const informe = (over = {}) => JSON.stringify({
+  veredicto: 'APTO', resumen: 'ok', cierres: [], hallazgos: [], comprobado_ok: ['criterio 1'], pendientes_propietario: [], ...over,
+});
+
+// A task whose round-1 precheck passed: one committed change over the base.
+function listo(id = 't1', riesgo = 'normal') {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', id, '--riesgo', riesgo]).code, 0);
+  commit(dir, { 'src/app.js': 'module.exports = 2;\n' });
+  const p = roles(dir, ['precheck', id, '--ronda', '1', '--skip-tests']);
+  assert.equal(p.code, 0, p.all);
+  return dir;
+}
+
+test('1 · ciclo feliz: nueva → ejecutar → precheck → revisar (APTO) → estado → verificar-sello', () => {
+  const dir = repo();
+  const n = roles(dir, ['nueva', 't1', '--objetivo', 'añadir feature', '--riesgo', 'normal']);
+  assert.equal(n.code, 0, n.all);
+  assert.equal(readFileSync(join(dir, '.rsc', 'roles', '.gitignore'), 'utf8'), '*\n');
+  escribir(dir, 't1', 'encargo-r1.md', 'ENCARGO-UNO: implementa la feature\n');
+
+  const e = roles(dir, ['ejecutar', 't1', '--ronda', '1']);
+  assert.equal(e.code, 0, e.all);
+  assert.match(leer(dir, 't1', 'entrega-r1.md'), /listo para revisión/);
+  const ej = JSON.parse(leer(dir, 't1', 'ejecucion-r1.json'));
+  assert.notEqual(ej.head, ej.head_antes, 'the fake executor committed');
+  assert.equal(ej.codigo, 0);
+
+  const p = roles(dir, ['precheck', 't1', '--ronda', '1', '--test-cmd', 'node --test']);
+  assert.equal(p.code, 0, p.all);
+  const pre = JSON.parse(leer(dir, 't1', 'precheck-r1.json'));
+  assert.equal(pre.listo_para_revisor, true);
+  assert.equal(pre.pruebas.codigo, 0);
+  assert.ok(pre.pruebas.total >= 1 && pre.pruebas.fallidas === 0, JSON.stringify(pre.pruebas));
+  assert.deepEqual(pre.archivos_cambiados, ['src/feature.js']);
+
+  const r = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(r.code, 0, r.all);
+  assert.ok(existsSync(join(tarea(dir, 't1'), 'sello-r1.json')));
+
+  const s = roles(dir, ['estado', 't1', '--json']);
+  assert.equal(s.code, 0, s.all);
+  const est = JSON.parse(s.out);
+  assert.equal(est.veredicto, 'APTO');
+  assert.equal(est.puede_publicar, true);
+  assert.equal(roles(dir, ['verificar-sello', 't1']).code, 0);
+  assert.equal(g(dir, 'status', '--porcelain'), '', 'task files never dirty the project tree');
+
+  const [claude] = llamadas(dir, 'ejecutor');
+  for (const a of ['-p', '--model', 'claude-opus-5-5', '--effort', 'high', '--no-session-persistence', '--system-prompt-file']) assert.ok(claude.args.includes(a), a);
+  assert.equal(claude.args[claude.args.indexOf('--tools') + 1], 'Read,Write,Edit,Bash,Grep,Glob');
+  assert.equal(claude.spfMode, '600');
+  assert.equal(claude.spfHead, '# Ejecutor: contrato operativo');
+  assert.equal(existsSync(claude.spf), false, 'the contract file is removed after the call');
+  assert.match(claude.input, /ENCARGO-UNO/);
+
+  const codex = llamadas(dir, 'revisor');
+  assert.equal(codex.length, 1);
+  const a = codex[0].args;
+  assert.equal(a[0], 'exec');
+  for (const x of ['--ephemeral', '--output-schema', '-o', '-']) assert.ok(a.includes(x), x);
+  assert.equal(a[a.indexOf('-s') + 1], 'read-only');
+  assert.equal(a[a.indexOf('-C') + 1], realpathSync(dir));
+  assert.equal(a[a.indexOf('--output-schema') + 1], join(ROOT, 'roles', 'esquema-revisor.json'));
+  assert.ok(a.includes('web_search="disabled"') && a.includes('project_doc_max_bytes=0') && a.includes('model_reasoning_effort="high"'));
+  assert.ok(!a.includes('resume'), 'never codex exec resume');
+  assert.match(codex[0].input, /finding-verifier/);
+});
+
+test('2a/2b · el veredicto lo calcula el script: P1 verificado bloquea, P1 sin verificar no pasa', () => {
+  const casos = [
+    ['NO_APTO con P1 verificado', { veredicto: 'NO_APTO', hallazgos: [H('H1')] }, 1],
+    ['APTO con P1 verificado', { veredicto: 'APTO', hallazgos: [H('H1')] }, 1],
+    ['INCONCLUSO', { veredicto: 'INCONCLUSO' }, 3],
+    ['APTO con P2 sin verificar', { veredicto: 'APTO', hallazgos: [H('H9', 'P2', false)] }, 3],
+    ['NO_APTO sin P1/P2 verificado', { veredicto: 'NO_APTO', hallazgos: [H('H5', 'P3')] }, 3],
+    ['APTO con solo P3', { veredicto: 'APTO', hallazgos: [H('H6', 'P3')] }, 0],
+  ];
+  const dir = repo();
+  casos.forEach((_, i) => assert.equal(roles(dir, ['nueva', `v${i}`, '--riesgo', 'normal']).code, 0));
+  commit(dir, { 'src/app.js': 'module.exports = 3;\n' });
+  casos.forEach(([nombre, over, esperado], i) => {
+    assert.equal(roles(dir, ['precheck', `v${i}`, '--skip-tests']).code, 0, nombre);
+    const r = roles(dir, ['revisar', `v${i}`, '--ronda', '1'], { FAKE_REVIEW: informe(over) });
+    assert.equal(r.code, esperado, `${nombre}: ${r.all}`);
+    const sello = JSON.parse(leer(dir, `v${i}`, 'sello-r1.json'));
+    assert.equal(sello.veredicto_revisor, over.veredicto);
+    assert.equal(roles(dir, ['verificar-sello', `v${i}`]).code, esperado, nombre);
+  });
+  assert.deepEqual(JSON.parse(leer(dir, 'v3', 'sello-r1.json')).hallazgos_sin_verificar, ['H9']);
+});
+
+test('2c · integridad: sin precheck, precheck bloqueado o HEAD movido → 2 sin llamar al revisor', () => {
+  const dir = repo();
+  for (const id of ['sin', 'bloq', 'head']) assert.equal(roles(dir, ['nueva', id, '--riesgo', 'normal']).code, 0);
+  commit(dir, { 'src/app.js': 'module.exports = 4;\n', 'scripts/fail.js': 'process.exit(1);\n' });
+
+  const sin = roles(dir, ['revisar', 'sin', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(sin.code, 2, sin.all);
+  assert.match(sin.err, /RSC_ROLES_PRECHECK_REQUIRED/);
+
+  assert.equal(roles(dir, ['precheck', 'bloq', '--test-cmd', 'node scripts/fail.js']).code, 1);
+  const bloq = roles(dir, ['revisar', 'bloq', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(bloq.code, 2, bloq.all);
+  assert.match(bloq.err, /RSC_ROLES_PRECHECK_REQUIRED/);
+
+  assert.equal(roles(dir, ['precheck', 'head', '--skip-tests']).code, 0);
+  commit(dir, { 'src/app.js': 'module.exports = 5;\n' });
+  const head = roles(dir, ['revisar', 'head', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(head.code, 2, head.all);
+  assert.match(head.err, /HEAD cambió/);
+
+  assert.equal(llamadas(dir, 'revisor').length, 0, 'the reviewer was never called');
+  for (const id of ['sin', 'bloq', 'head']) assert.equal(existsSync(join(tarea(dir, id), 'sello-r1.json')), false);
+});
+
+test('2c · integridad: JSON fuera del esquema → 2 y sin sello', () => {
+  const dir = listo();
+  const extra = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe({ inventado: true }) });
+  assert.equal(extra.code, 2, extra.all);
+  assert.match(extra.err, /RSC_ROLES_SCHEMA_INVALID/);
+  const sinVerificado = JSON.parse(informe({ veredicto: 'NO_APTO', hallazgos: [H('H1')] }));
+  delete sinVerificado.hallazgos[0].verificado;
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: JSON.stringify(sinVerificado) }).code, 2);
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: 'esto no es json' }).code, 2);
+  assert.equal(llamadas(dir, 'revisor').length, 3);
+  assert.equal(existsSync(join(tarea(dir, 't1'), 'sello-r1.json')), false);
+  assert.equal(estadoDe(dir, 't1').rondas.codigo[1]?.revisada, undefined);
+});
+
+test('2c · integridad: sello, revisión o precheck editados a mano, o HEAD nuevo → verificar-sello 2', () => {
+  const dir = listo();
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe({ veredicto: 'NO_APTO', hallazgos: [H('H1')] }) }).code, 1);
+  assert.equal(roles(dir, ['verificar-sello', 't1']).code, 1);
+  for (const f of ['sello-r1.json', 'revision-r1.json', 'precheck-r1.json']) {
+    const original = leer(dir, 't1', f);
+    escribir(dir, 't1', f, original.replace('NO_APTO', 'APTO').replace('"listo_para_revisor": true', '"listo_para_revisor": true ').replace(/\n$/, ' \n'));
+    const v = roles(dir, ['verificar-sello', 't1']);
+    assert.equal(v.code, 2, `${f}: ${v.all}`);
+    assert.match(v.err, /RSC_ROLES_SEAL_INVALID/);
+    escribir(dir, 't1', f, original);
+    assert.equal(roles(dir, ['verificar-sello', 't1']).code, 1, `${f} restored`);
+  }
+  // Each barrier on its own: a re-signed seal still disagrees with estado.json, and a seal whose new
+  // hash was copied into estado.json still fails its own signature.
+  const selloRaw = leer(dir, 't1', 'sello-r1.json');
+  const estadoRaw = leer(dir, 't1', 'estado.json');
+  const falso = { ...JSON.parse(selloRaw), veredicto_efectivo: 'APTO' };
+  falso.firma = G.firmar(falso);
+  escribir(dir, 't1', 'sello-r1.json', `${JSON.stringify(falso, null, 2)}\n`);
+  assert.match(roles(dir, ['verificar-sello', 't1']).err, /no coincide con estado\.json/);
+  const sinFirma = `${JSON.stringify({ ...JSON.parse(selloRaw), veredicto_efectivo: 'APTO' }, null, 2)}\n`;
+  escribir(dir, 't1', 'sello-r1.json', sinFirma);
+  const est = JSON.parse(estadoRaw);
+  est.rondas.codigo[1].sello_sha256 = G.sha256(sinFirma);
+  escribir(dir, 't1', 'estado.json', JSON.stringify(est));
+  assert.match(roles(dir, ['verificar-sello', 't1']).err, /la firma de sello-r1\.json no coincide/);
+  escribir(dir, 't1', 'sello-r1.json', selloRaw);
+  escribir(dir, 't1', 'estado.json', estadoRaw);
+  assert.equal(roles(dir, ['verificar-sello', 't1']).code, 1);
+
+  commit(dir, { 'src/app.js': 'module.exports = 6;\n' });
+  assert.equal(roles(dir, ['verificar-sello', 't1']).code, 2, 'HEAD moved after the seal');
+  assert.equal(JSON.parse(roles(dir, ['estado', 't1', '--json']).out).puede_publicar, false);
+});
+
+test('3a · máximo 3 rondas, sin saltar ni repetir rondas', () => {
+  const dir = listo();
+  escribir(dir, 't1', 'encargo-r4.md', 'x');
+  const r4 = roles(dir, ['ejecutar', 't1', '--ronda', '4']);
+  assert.equal(r4.code, 2);
+  assert.match(r4.err, /RSC_ROLES_MAX_ROUNDS/);
+  assert.match(roles(dir, ['revisar', 't1', '--ronda', '4']).err, /RSC_ROLES_MAX_ROUNDS/);
+  escribir(dir, 't1', 'encargo-r2.md', 'x');
+  assert.match(roles(dir, ['ejecutar', 't1', '--ronda', '2']).err, /RSC_ROLES_ROUND_SKIP/);
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() }).code, 0);
+  escribir(dir, 't1', 'encargo-r1.md', 'x');
+  assert.match(roles(dir, ['ejecutar', 't1', '--ronda', '1']).err, /RSC_ROLES_ROUND_DONE/);
+  assert.match(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() }).err, /RSC_ROLES_ROUND_DONE/);
+  assert.equal(llamadas(dir, 'ejecutor').length, 0);
+});
+
+test('3b · freno de convergencia: el mismo P1 abierto en r1 y r2 detiene la r3', () => {
+  const dir = listo();
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe({ veredicto: 'NO_APTO', hallazgos: [H('H1')] }) }).code, 1);
+  escribir(dir, 't1', 'encargo-r2.md', 'corrige H1');
+  assert.equal(roles(dir, ['ejecutar', 't1', '--ronda', '2']).code, 0);
+  assert.equal(roles(dir, ['precheck', 't1', '--ronda', '2', '--skip-tests']).code, 0);
+  const r2 = roles(dir, ['revisar', 't1', '--ronda', '2'], {
+    FAKE_REVIEW: informe({ veredicto: 'NO_APTO', cierres: [{ id: 'H1', estado: 'abierto', evidencia: 'sigue en src/app.js:1' }] }),
+  });
+  assert.equal(r2.code, 1, r2.all);
+  assert.match(llamadas(dir, 'revisor')[1].input, /abiertos en la ronda anterior: H1/);
+  escribir(dir, 't1', 'encargo-r3.md', 'otra vez');
+  const est = JSON.parse(roles(dir, ['estado', 't1', '--json']).out);
+  assert.equal(est.freno.activo, true);
+  const r3 = roles(dir, ['ejecutar', 't1', '--ronda', '3']);
+  assert.equal(r3.code, 2, r3.all);
+  assert.match(r3.err, /RSC_ROLES_CONVERGENCE_BRAKE .*H1/);
+  assert.equal(llamadas(dir, 'ejecutor').length, 1);
+  assert.equal(roles(dir, ['ejecutar', 't1', '--ronda', '3', '--forzar-convergencia']).code, 0);
+});
+
+test('3c · freno de convergencia: la mitad de los hallazgos nuevos de r2 en archivos que tocó r2', () => {
+  const dir = listo();
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe({ veredicto: 'NO_APTO', hallazgos: [H('H1')] }) }).code, 1);
+  escribir(dir, 't1', 'encargo-r2.md', 'corrige H1');
+  assert.equal(roles(dir, ['ejecutar', 't1', '--ronda', '2'], { FAKE_FILE: 'src/b.js' }).code, 0);
+  assert.equal(roles(dir, ['precheck', 't1', '--ronda', '2', '--skip-tests']).code, 0);
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '2'], {
+    FAKE_REVIEW: informe({
+      veredicto: 'NO_APTO',
+      cierres: [{ id: 'H1', estado: 'cerrado', evidencia: 'src/app.js:1' }],
+      hallazgos: [H('H2', 'P2', true, 'src/b.js:1'), H('H3', 'P2', true, 'src/c.js:4')],
+    }),
+  }).code, 1);
+  assert.deepEqual(estadoDe(dir, 't1').rondas.codigo[2].archivosTocados, ['src/b.js']);
+  escribir(dir, 't1', 'encargo-r3.md', 'x');
+  const r3 = roles(dir, ['ejecutar', 't1', '--ronda', '3']);
+  assert.equal(r3.code, 2, r3.all);
+  assert.match(r3.err, /RSC_ROLES_CONVERGENCE_BRAKE 1 de 2 hallazgos nuevos/);
+});
+
+test('4 · riesgo alto (R19): sin plan APTO no se ejecuta, un plan editado tampoco, y el SHA llega al Ejecutor', () => {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'alto']).code, 0);
+  escribir(dir, 't1', 'encargo-r1.md', 'implementa');
+  const sinPlan = roles(dir, ['ejecutar', 't1', '--ronda', '1']);
+  assert.equal(sinPlan.code, 2);
+  assert.match(sinPlan.err, /RSC_ROLES_PLAN_REQUIRED/);
+
+  escribir(dir, 't1', 'encargo-plan-r1.md', 'planifica');
+  const p = roles(dir, ['plan', 't1', '--ronda', '1'], { FAKE_EXEC: 'none', FAKE_OUT: '# Plan r1\n- cambiar src/app.js:1\n' });
+  assert.equal(p.code, 0, p.all);
+  const plan = leer(dir, 't1', 'plan-r1.md');
+  const sha = G.sha256(plan);
+  assert.equal(estadoDe(dir, 't1').rondas.plan[1].plan_sha256, sha);
+  const planCall = llamadas(dir, 'ejecutor')[0];
+  assert.equal(planCall.args[planCall.args.indexOf('--tools') + 1], 'Read,Grep,Glob');
+  assert.match(planCall.input, /planifica/);
+  assert.match(roles(dir, ['ejecutar', 't1', '--ronda', '1']).err, /RSC_ROLES_PLAN_REQUIRED/, 'a plan without review is not approved');
+
+  const rp = roles(dir, ['revisar', 't1', '--modo', 'plan', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(rp.code, 0, rp.all);
+  assert.ok(existsSync(join(tarea(dir, 't1'), 'sello-plan-r1.json')));
+  assert.equal(existsSync(join(tarea(dir, 't1'), 'sello-r1.json')), false, 'plan and code rounds do not share files');
+  assert.deepEqual(estadoDe(dir, 't1').planAprobado, { archivo: 'plan-r1.md', sha256: sha, ronda: 1 });
+
+  escribir(dir, 't1', 'plan-r1.md', `${plan}- y algo más\n`);
+  const editado = roles(dir, ['ejecutar', 't1', '--ronda', '1']);
+  assert.equal(editado.code, 2);
+  assert.match(editado.err, /RSC_ROLES_PLAN_HASH_MISMATCH/);
+  assert.equal(llamadas(dir, 'ejecutor').length, 1);
+
+  escribir(dir, 't1', 'plan-r1.md', plan);
+  const ok = roles(dir, ['ejecutar', 't1', '--ronda', '1']);
+  assert.equal(ok.code, 0, ok.all);
+  const exec = llamadas(dir, 'ejecutor')[1];
+  assert.match(exec.input, new RegExp(`SHA-256 del plan aprobado: ${sha}`));
+  assert.match(exec.input, /plan-r1\.md/);
+});
+
+test('4 · riesgo alto: una fase de plan que modifica el árbol se descarta (PLAN_MUTATED)', () => {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'alto']).code, 0);
+  const p = roles(dir, ['plan', 't1'], { FAKE_EXEC: 'mutate' });
+  assert.equal(p.code, 2, p.all);
+  assert.match(p.err, /RSC_ROLES_PLAN_MUTATED/);
+  assert.equal(existsSync(join(tarea(dir, 't1'), 'plan-r1.md')), false);
+});
+
+test('4 · sin --riesgo, nueva usa rsc risk: rutas de nivel 2 → alto', () => {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', 'a', '--rutas', 'src/auth/login.js']).code, 0);
+  assert.equal(estadoDe(dir, 'a').riesgo, 'alto');
+  assert.equal(roles(dir, ['nueva', 'b', '--rutas', 'README.md']).code, 0);
+  assert.equal(estadoDe(dir, 'b').riesgo, 'normal');
+  assert.equal(roles(dir, ['nueva', 'a']).code, 2, 'an existing task is refused');
+  assert.match(roles(dir, ['nueva', '../fuera']).err, /RSC_ROLES_BAD_ID/);
+});
+
+test('5 · único escritor: lock con PID vivo → WRITER_BUSY; lock con PID muerto se limpia', () => {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+  escribir(dir, 't1', 'encargo-r1.md', 'x');
+  const lock = join(dir, '.rsc', 'roles', '.writer.lock');
+  writeFileSync(lock, JSON.stringify({ pid: process.pid, tarea: 'otra', ronda: 1 }));
+  const busy = roles(dir, ['ejecutar', 't1', '--ronda', '1']);
+  assert.equal(busy.code, 2);
+  assert.match(busy.err, /RSC_ROLES_WRITER_BUSY .*tarea otra/);
+  assert.equal(llamadas(dir, 'ejecutor').length, 0);
+  assert.ok(existsSync(lock), 'a live owner keeps its lock');
+
+  const muerto = spawnSync(process.execPath, ['-e', '']).pid;
+  writeFileSync(lock, JSON.stringify({ pid: muerto, tarea: 'otra', ronda: 1 }));
+  const ok = roles(dir, ['ejecutar', 't1', '--ronda', '1']);
+  assert.equal(ok.code, 0, ok.all);
+  assert.equal(existsSync(lock), false, 'released after the run');
+});
+
+test('6 · precheck sin modelo: cada bloqueante devuelve 1 por sí solo', () => {
+  const salto = ['test', 'skip'].join('.');
+  const casos = [
+    ['ARBOL_SUCIO', (dir) => { commit(dir, { 'src/app.js': 'module.exports = 7;\n' }); writeFileSync(join(dir, 'src', 'app.js'), 'sucio\n'); }],
+    ['DIFF_VACIO', () => {}],
+    ['SINTAXIS', (dir) => commit(dir, { 'src/bad.js': 'function (\n' })],
+    ['SINTAXIS', (dir) => commit(dir, { 'data/config.json': '{"a": \n' })],
+    ['DIFF_CHECK', (dir) => commit(dir, { 'src/ws.js': 'const a = 1; \n' })],
+    ['SKIP_ANADIDO', (dir) => commit(dir, { 'test/extra.test.js': `const test = require('node:test');\n${salto}('luego', () => {});\n` })],
+    ['RAMA', (dir) => { g(dir, 'checkout', '-q', '-b', 'otra'); commit(dir, { 'src/app.js': 'module.exports = 8;\n' }); }],
+    ['PRUEBAS_FALLIDAS', (dir) => commit(dir, { 'scripts/t.js': 'process.exit(1);\n' }), 'node scripts/t.js'],
+    ['PRUEBAS_VACIAS', (dir) => commit(dir, { 'scripts/t.js': "console.log('# tests 0\\n# pass 0\\n# fail 0');\n" }), 'node scripts/t.js'],
+  ];
+  for (const [regla, preparar, testCmd] of casos) {
+    const dir = repo();
+    assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+    preparar(dir);
+    const r = roles(dir, ['precheck', 't1', ...(testCmd ? ['--test-cmd', testCmd] : ['--skip-tests'])]);
+    assert.equal(r.code, 1, `${regla}: ${r.all}`);
+    const pre = JSON.parse(leer(dir, 't1', 'precheck-r1.json'));
+    assert.equal(pre.listo_para_revisor, false);
+    assert.ok(pre.bloqueantes.some((b) => b.regla === regla), `${regla}: ${JSON.stringify(pre.bloqueantes)}`);
+    assert.equal(G.verificarFirma(pre, 'sha256'), true);
+  }
+});
+
+test('6 · precheck: un secreto añadido y borrado en commits anteriores bloquea sin imprimir el valor', () => {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+  const secreto = ['sk', 'Q7x'.repeat(9)].join('-');
+  const con = commit(dir, { 'src/config.js': `module.exports = { token: "${secreto}" };\n` }, 'añade config');
+  commit(dir, { 'src/config.js': null, 'src/ok.js': 'module.exports = 0;\n' }, 'quita config');
+  const r = roles(dir, ['precheck', 't1', '--skip-tests']);
+  assert.equal(r.code, 1, r.all);
+  const raw = leer(dir, 't1', 'precheck-r1.json');
+  const sec = JSON.parse(raw).bloqueantes.filter((b) => b.regla === 'SECRETO');
+  assert.deepEqual(sec, [{ regla: 'SECRETO', tipo: 'token_sk', ubicacion: 'src/config.js:1', commit: con.slice(0, 10) }]);
+  assert.ok(r.out.includes(con.slice(0, 10)) && r.out.includes('token_sk'));
+  for (const texto of [r.out, r.err, raw]) assert.equal(texto.includes(secreto), false, 'the secret value is never written');
+});
+
+test('7 · el revisor no puede escribir: si cambia el árbol → REVIEWER_MUTATED y sin sello', () => {
+  const dir = listo();
+  const r = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe(), FAKE_REV_MUTATE: '1' });
+  assert.equal(r.code, 2, r.all);
+  assert.match(r.err, /RSC_ROLES_REVIEWER_MUTATED/);
+  assert.equal(existsSync(join(tarea(dir, 't1'), 'sello-r1.json')), false);
+  assert.equal(estadoDe(dir, 't1').rondas.codigo[1]?.revisada, undefined);
+  assert.equal(roles(dir, ['verificar-sello', 't1']).code, 1, 'no seal, nothing to publish');
+});
+
+test('gates · reglas puras: rondas, veredicto efectivo, freno y JSON canónico', () => {
+  assert.deepEqual(G.validarRonda('3'), { ok: true, n: 3 });
+  assert.equal(G.validarRonda('4').code, 'RSC_ROLES_MAX_ROUNDS');
+  assert.equal(G.validarRonda('0').code, 'RSC_ROLES_USAGE');
+  assert.equal(G.validarRonda('1.5').code, 'RSC_ROLES_USAGE');
+  for (const bad of ['..', '../x', '.x', 'A', 'a/b', '']) assert.equal(G.validarId(bad), false, bad);
+  const base = { resumen: '', comprobado_ok: [], pendientes_propietario: [] };
+  assert.equal(G.veredictoEfectivo({ ...base, veredicto: 'APTO', cierres: [], hallazgos: [] }, ['H1']).veredicto, 'INCONCLUSO', 'a previous id not mentioned');
+  assert.equal(G.veredictoEfectivo({ ...base, veredicto: 'APTO', cierres: [{ id: 'H1', estado: 'cerrado', evidencia: '' }], hallazgos: [] }, ['H1']).veredicto, 'APTO');
+  assert.equal(G.veredictoEfectivo({ ...base, veredicto: 'APTO', cierres: [{ id: 'H1', estado: 'abierto', evidencia: '' }], hallazgos: [] }, ['H1']).veredicto, 'NO_APTO');
+  const estado = (nuevos, tocados) => ({ rondas: { codigo: {
+    1: { revisada: true, abiertos: ['H1'] },
+    2: { revisada: true, abiertos: ['H2'], nuevos: nuevos.map((h) => h.id), hallazgos: nuevos, archivosTocados: tocados },
+  } } });
+  const hs = [{ id: 'H2', archivo: 'a.js' }, { id: 'H3', archivo: 'b.js' }, { id: 'H4', archivo: 'c.js' }];
+  assert.equal(G.frenoConvergencia(estado(hs, ['a.js']), 3).activo, false, '1 of 3 is below half');
+  assert.equal(G.frenoConvergencia(estado(hs, ['a.js', 'b.js']), 3).activo, true, '2 of 3');
+  assert.equal(G.frenoConvergencia(estado(hs, ['a.js']), 2).activo, false, 'the brake looks only at earlier rounds');
+  assert.equal(G.jsonCanonico({ b: 1, a: [{ d: 1, c: 2 }] }), G.jsonCanonico({ a: [{ c: 2, d: 1 }], b: 1 }));
+  assert.deepEqual(contarPruebas('ℹ tests 5\nℹ pass 4\nℹ fail 0\nℹ skipped 1\n'), { formato: 'node', total: 5, pasadas: 4, fallidas: 0, omitidas: 1 });
+  assert.equal(contarPruebas('==== 3 passed, 1 skipped in 0.12s ====').total, 4);
+  assert.deepEqual(lineasAnadidas('diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,0 +3,2 @@\n+uno\n+dos\n'), [
+    { archivo: 'x', linea: 3, texto: 'uno' }, { archivo: 'x', linea: 4, texto: 'dos' },
+  ]);
+});
