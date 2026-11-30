@@ -77,6 +77,25 @@ test('a real onboarding including an agentless target completes', { timeout: 300
   assert.ok(manifest.skills.length > 0, 'skills must be declared');
   assert.ok(existsSync(join(cwd, '02-DOCS', 'wiki', 'harness', 'user-profile.md')));
   // The agentless target got the skills it CAN hold. That is what the fix is for.
-  assert.ok(existsSync(join(cwd, '.antigravity', 'rsc')), 'the agentless target must be installed too');
-  assert.ok(readdirSync(join(cwd, '.antigravity', 'rsc')).length > 0, 'and not as an empty shell');
+  assert.ok(existsSync(join(cwd, '.agents', 'skills')), 'the agentless target must be installed too');
+  assert.ok(readdirSync(join(cwd, '.agents', 'skills')).some((name) => !name.startsWith('.')), 'and not as an empty shell');
+  assert.match(readFileSync(join(cwd, 'GEMINI.md'), 'utf8'), /rsc-suggest:start/);
+  assert.equal(existsSync(join(cwd, '.antigravity')), false, 'nothing lands in the old .antigravity/ layout');
+});
+
+// H5: the managed block onboarding writes into GEMINI.md is rsc's output, not project evidence. Counted
+// as a markdown signal it moved the plan identity, and accepting the same id again died with
+// RSC_PLAN_CHANGED although nothing had been chosen differently.
+test('accepting the same antigravity plan id again does not report a changed plan', { timeout: 300000 }, () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'rsc-onb-agy-'));
+  execFileSync('git', ['init', '-q'], { cwd });
+  const args = ['--goal', GOAL, '--target', 'antigravity'];
+  const planId = /--accept-plan ([a-f0-9]{64})/.exec(onboard(cwd, args))?.[1];
+  assert.ok(planId, 'the proposal must offer a plan id to accept');
+  const first = onboard(cwd, [...args, '--accept-plan', planId]);
+  assert.doesNotMatch(first, /RSC_PLAN_CHANGED/);
+  assert.match(readFileSync(join(cwd, 'GEMINI.md'), 'utf8'), /rsc-suggest:start/, 'the block landed in GEMINI.md');
+  assert.equal(/--accept-plan ([a-f0-9]{64})/.exec(onboard(cwd, args))?.[1], planId, 'the proposal keeps its id');
+  const again = onboard(cwd, [...args, '--accept-plan', planId]);
+  assert.doesNotMatch(again, /RSC_PLAN_CHANGED/, again.slice(-400));
 });

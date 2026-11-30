@@ -670,6 +670,7 @@ async function syncDeclared(targets, dry = false) {
     const verb = dry ? 'Would sync' : 'Synced';
     say(`${verb} ${t}: ${result.synced.length ? result.synced.join(', ') : '(nothing to sync)'}`);
     for (const k of result.keptAgents || []) say(`  ${k.message}`);
+    for (const c of result.skillCollisions || []) say(`  Kept your own ${c.path}; rename it and run \`rsc-sw sync\` to use the catalog skill.`);
     if (dry && result.paths?.length) {
       for (const p of result.paths) say(`  ${p}`);
     }

@@ -382,7 +382,7 @@ The wizard asks which ones; `--target a,b` does it non-interactively.
 | `gemini` | `.gemini/rsc/<id>/` → symlink | block in `GEMINI.md` |
 | `windsurf` | `.windsurf/rsc/<id>/` → symlink | rule in `.windsurf/rules/rsc-suggest.md` |
 | `cline` | `.clinerules/rsc/<id>/` → symlink | rule in `.clinerules/rsc-suggest.md` |
-| `antigravity` | `.antigravity/rsc/<id>/` → symlink | block in `.antigravity/AGENTS.md` |
+| `antigravity` | `.agents/skills/<id>/` → symlink (discovered natively) | block in `GEMINI.md` |
 | `zed` | `.zed/rsc/<id>/` → symlink | block in `AGENTS.md` |
 | `continue` | `.continue/rsc/<id>/` → symlink | rule in `.continue/rules/rsc-suggest.md` |
 | `roo` | `.roo/rsc/<id>/` → symlink | rule in `.roo/rules/rsc-suggest.md` |
@@ -397,6 +397,9 @@ The wizard asks which ones; `--target a,b` does it non-interactively.
 
 > `codex`, `zed`, `amp`, `opencode`, `deepseek` and `jules` share one root `AGENTS.md`; the block is
 > written once. Pi shares it when that is the context file its native loader selects.
+>
+> `gemini` and `antigravity` share one root `GEMINI.md` the same way. A project installed with the
+> old `.antigravity/` layout is not migrated: retire that target, then add `antigravity` again.
 
 > **DeepSeek Harness** (`dsh`) has no project-level hooks, so once per machine rsc adds one marked
 > block to `~/.dsh/cordis.patch.yml` that runs the hooks of whichever project the session is in.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, existsSync, readFileSync, lstatSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, lstatSync, realpathSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -584,11 +584,15 @@ test('codex: appends always-on block to AGENTS.md and links the base', async () 
   assert.ok(existsSync(join(cwd, '.rsc/skills/go/SKILL.md')));
 });
 
-test('antigravity: links base and wires suggest into .antigravity/AGENTS.md', async () => {
+test('antigravity: links .agents/skills to the base and wires suggest into GEMINI.md', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-cwd-'));
   await applyInstall({ skillIds: ['suggest', 'go'], target: 'antigravity', cwd });
-  assert.ok(existsSync(join(cwd, '.antigravity/rsc/go/SKILL.md')));
-  assert.ok(readFileSync(join(cwd, '.antigravity/AGENTS.md'), 'utf8').includes('rsc-suggest:start'));
+  const link = join(cwd, '.agents/skills/go');
+  assert.ok(lstatSync(link).isSymbolicLink() || process.platform === 'win32', 'a link to the shared base, not a copy');
+  if (process.platform !== 'win32') assert.equal(realpathSync(link), realpathSync(join(cwd, '.rsc/skills/go')));
+  assert.ok(existsSync(join(cwd, '.agents/skills/go/SKILL.md')));
+  assert.ok(readFileSync(join(cwd, 'GEMINI.md'), 'utf8').includes('rsc-suggest:start'));
+  assert.equal(existsSync(join(cwd, '.antigravity')), false, 'nothing lands in the old .antigravity/ layout');
 });
 
 test('two assistants share a single base copy (no duplication)', async () => {

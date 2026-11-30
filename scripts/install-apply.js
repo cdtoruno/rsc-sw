@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { claudeBootstrapPath } from '../targets/claude-lifecycle.js';
-import { rmSync, rmdirSync, existsSync, cpSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync, appendFileSync, readdirSync, renameSync } from 'node:fs';
+import { rmSync, rmdirSync, existsSync, cpSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync, appendFileSync, readdirSync, renameSync } from 'node:fs';
 import { join, dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -302,8 +302,25 @@ export async function applyInstall({ skillIds = [], agentIds = [], target, home,
     rmSync(baseDir(id, cwd), { recursive: true, force: true });
     delete baseVersions[id];
   }
+  // sync/repair rebuild from the declaration, often on a clone with no state at all. A path there that
+  // this target's state never recorded and that is not a link to the shared base is somebody's own
+  // skill — `.agents/skills/` in particular is shared with Codex and with the person — so it is kept
+  // and reported instead of replaced. `add`/`install` keep their own collision guard in rsc.js.
+  const skillCollisions = [];
+  const foreignSkill = (id, to) => {
+    if (operation !== 'sync' && operation !== 'repair') return false;
+    if (Object.hasOwn(state.skills || {}, id)) return false;
+    let stat;
+    try { stat = lstatSync(to); } catch { return false; }
+    if (!stat.isSymbolicLink()) return true;
+    try { return resolve(dirname(to), readlinkSync(to)) !== resolve(baseDir(id, cwd)); } catch { return true; }
+  };
   for (const step of plan) {
     if (step.kind === 'skill') {
+      if (foreignSkill(step.id, step.to)) {
+        skillCollisions.push({ id: step.id, path: relative(cwd, step.to).split(sep).join('/') });
+        continue;
+      }
       const base = ensureBase(step.id, cwd, baseVersions);
       const files = await writeSkill(target, step.id, base, step.to);
       state.skills[step.id] = { files, base };
@@ -312,6 +329,7 @@ export async function applyInstall({ skillIds = [], agentIds = [], target, home,
     }
   }
   writeBaseVersions(cwd, baseVersions);
+  state.skillCollisions = skillCollisions;
   // Install the catalog's subagents for targets that support file-based agents (Claude
   // Code, Cursor, OpenCode, Gemini, Copilot, Junie, Kiro, Codex): `developer` plus the three
   // adversarial refuter lenses `review` dispatches at tier 2. They run at the balanced tier
@@ -761,7 +779,7 @@ export async function syncInstalled({ target, home, cwd = process.cwd(), dryRun 
   // question sat untracked, one `git add -A` from the team repo (team simulation D13). Sync is what a
   // clone runs, so it writes the same exclude. Lazy import: onboarding-apply imports this module.
   try { (await import('./lib/onboarding-apply.js')).excludePersonalProfile(cwd); } catch { /* not a repo → nothing */ }
-  return { synced: declared, syncedAgents: declaredAgents, backup: nextState.backup, keptAgents: nextState.keptAgents || [] };
+  return { synced: declared, syncedAgents: declaredAgents, backup: nextState.backup, keptAgents: nextState.keptAgents || [], skillCollisions: nextState.skillCollisions || [] };
 }
 
 /**

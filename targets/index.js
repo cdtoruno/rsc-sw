@@ -53,7 +53,8 @@ const SPEC = {
   zed: { root: '.zed/rsc', hook: 'AGENTS.md', adapter: 'md' },
   // Own markdown instructions/rules file
   gemini: { root: '.gemini/rsc', hook: 'GEMINI.md', adapter: 'md' },
-  antigravity: { root: '.antigravity/rsc', hook: '.antigravity/AGENTS.md', adapter: 'md' },
+  // Antigravity (`agy`) discovers workspace skills in .agents/skills/ and reads GEMINI.md.
+  antigravity: { root: '.agents/skills', hook: 'GEMINI.md', adapter: 'md' },
   copilot: { root: '.github/rsc', hook: '.github/copilot-instructions.md', adapter: 'md' },
   windsurf: { root: '.windsurf/rsc', hook: '.windsurf/rules/rsc-suggest.md', adapter: 'md' },
   cline: { root: '.clinerules/rsc', hook: '.clinerules/rsc-suggest.md', adapter: 'md' },
@@ -76,7 +77,7 @@ export const TARGETS = [
   { id: 'gemini', label: 'Gemini CLI', hint: 'GEMINI.md' },
   { id: 'windsurf', label: 'Windsurf', hint: '.windsurf/rules/' },
   { id: 'cline', label: 'Cline', hint: '.clinerules/' },
-  { id: 'antigravity', label: 'Antigravity', hint: '.antigravity/' },
+  { id: 'antigravity', label: 'Antigravity', hint: '.agents/skills/ + GEMINI.md' },
   { id: 'zed', label: 'Zed', hint: 'AGENTS.md' },
   { id: 'continue', label: 'Continue', hint: '.continue/rules/' },
   { id: 'roo', label: 'Roo Code', hint: '.roo/rules/' },
@@ -132,6 +133,8 @@ export function detectTarget(cwd = process.cwd()) {
   if (has(join('.github', 'copilot-instructions.md'))) return 'copilot';
   if (has('.claude') || has('CLAUDE.md')) return 'claude';
   if (has('.codex')) return 'codex';
+  // After codex: Codex also reads .agents/skills, and its own .codex/ is the stronger signal.
+  if (has('.agents')) return 'antigravity';
   if (has('.gemini') || has('GEMINI.md')) return 'gemini';
   if (has('AGENTS.md')) return 'codex';       // weakest: our own harness writes this
   return 'claude';

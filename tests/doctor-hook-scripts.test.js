@@ -49,7 +49,8 @@ test('a hookless target is unaffected — it has no scripts to lose', () => {
   const d = tmp();
   mkdirSync(join(d, '.codex', 'rsc'), { recursive: true });
   writeFileSync(join(d, '.codex', 'rsc', '.rsc-state.json'), JSON.stringify({ skills: {} }));
-  writeFileSync(join(d, 'AGENTS.md'), '# x');
+  // The block a real install leaves: for a markdown target, the block is what "wired" means.
+  writeFileSync(join(d, 'AGENTS.md'), '# x\n\n<!-- rsc-suggest:start -->\nbody\n<!-- rsc-suggest:end -->\n');
   const r = doctor({ target: 'codex', home: d, cwd: d });
   assert.equal(r.hookWired, true);
 });

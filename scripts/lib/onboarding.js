@@ -23,7 +23,7 @@ const ignored = new Set([
   // `vendor` is Composer's (and Go's/Bundler's) `node_modules`: third-party code, not the project. A
   // Laravel app was read as Python because one vendored package shipped a `docs/requirements.txt` (#325).
   '.git', '.rsc', 'node_modules', 'vendor', '.venv', '.next', 'dist', 'build', 'coverage', '__pycache__', '.dart_tool',
-  '.claude', '.codex', '.cursor', '.opencode', '.amp', '.jules', '.zed', '.gemini', '.antigravity',
+  '.claude', '.codex', '.cursor', '.opencode', '.amp', '.jules', '.zed', '.gemini', '.antigravity', '.agents',
   '.windsurf', '.clinerules', '.roo', '.continue', '.junie', '.kiro', '.aider',
 ]);
 const manifests = new Set(['package.json', 'pyproject.toml', 'go.mod', 'Cargo.toml', 'pubspec.yaml', 'requirements.txt', 'composer.json']);
@@ -132,7 +132,8 @@ export function scanProject(root = process.cwd()) {
       // nada se hubiera elegido distinto (reproducido con 3.0.8). La cuenta de markdown no decide
       // nada del plan —sólo su identidad—, así que no se pierde ninguna decisión.
       if (rel === 'CLAUDE.md') isSignal = false;
-      if (entry.name === 'AGENTS.md') {
+      // GEMINI.md is the same kind of shared file (gemini, antigravity), so it gets the same rule.
+      if (entry.name === 'AGENTS.md' || rel === 'GEMINI.md') {
         const human = readFileSync(path, 'utf8')
           .replace(/\n*<!-- rsc-suggest:start -->[\s\S]*?<!-- rsc-suggest:end -->\n*/g, '')
           .trim();

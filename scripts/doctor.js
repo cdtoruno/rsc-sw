@@ -299,8 +299,10 @@ export function doctor({ target, home, cwd }) {
     installed: Object.keys(state.skills),
     missing: [],
     // Wired means it can actually run, not merely that the file declaring it is there.
+    // For a markdown target the file existing proves nothing: GEMINI.md and AGENTS.md are the
+    // person's too, and the block can be gone from a file that is still there.
     hookWired: existsSync(paths.hookTarget) && missingHookScripts({ target, home, cwd }).length === 0
-      && (target !== 'pi' || piInstructionsWired(paths.hookTarget)),
+      && (target === 'claude' || target === 'cursor' || piInstructionsWired(paths.hookTarget)),
     ...(target === 'pi' ? { contextFile: {
       path: paths.hookTarget,
       ...(piInstructionsWired(paths.hookTarget) ? {} : {

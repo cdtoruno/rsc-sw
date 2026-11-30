@@ -92,6 +92,41 @@ test('detectTarget: AGENTS.md alone still means codex — no regression', () => 
   assert.equal(detectTarget(d), 'codex');
 });
 
+// Antigravity keeps its skills in .agents/skills/. Codex reads that directory too, so .agents/ is a
+// weaker signal than an explicit .claude/ or .codex/, and stronger than .gemini/ or a bare GEMINI.md.
+test('detectTarget: .agents/ means antigravity', () => {
+  const d = tmp();
+  mkdirSync(join(d, '.agents', 'skills'), { recursive: true });
+  assert.equal(detectTarget(d), 'antigravity');
+});
+
+test('detectTarget: .agents/ loses to .claude/', () => {
+  const d = tmp();
+  mkdirSync(join(d, '.agents'));
+  mkdirSync(join(d, '.claude'));
+  assert.equal(detectTarget(d), 'claude');
+});
+
+test('detectTarget: .agents/ loses to .codex/', () => {
+  const d = tmp();
+  mkdirSync(join(d, '.agents'));
+  mkdirSync(join(d, '.codex'));
+  assert.equal(detectTarget(d), 'codex');
+});
+
+test('detectTarget: .agents/ wins over .gemini/', () => {
+  const d = tmp();
+  mkdirSync(join(d, '.agents'));
+  mkdirSync(join(d, '.gemini'));
+  assert.equal(detectTarget(d), 'antigravity');
+});
+
+test('detectTarget: GEMINI.md alone still means gemini', () => {
+  const d = tmp();
+  writeFileSync(join(d, 'GEMINI.md'), '# x');
+  assert.equal(detectTarget(d), 'gemini');
+});
+
 test('detectTarget: empty repo still falls back to claude', () => {
   assert.equal(detectTarget(tmp()), 'claude');
 });
