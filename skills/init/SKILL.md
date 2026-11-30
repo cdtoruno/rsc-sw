@@ -163,12 +163,17 @@ means the user starts clean.
 
    Yes, or no clear answer → do nothing; it is on. No → create `.rsc/.no-auto-update`: every
    release then asks. It is a project switch, recorded in `.rsc.json` on the next sync.
-6. **Emoji.** Ask once, yes by default (`onboard` asks the same, and takes `--emoji <on|off>`):
-   > *"¿Quieres emoji en las respuestas, los commits y los mensajes de rsc? (sí | no; por defecto sí)"*
+6. **Emoji and gitmoji.** Ask once, no by default (`onboard` asks the same, and takes `--emoji <on|off>`
+   and `--gitmoji <on|off>`):
+   > *"¿Quieres emoji en las respuestas, los commits y los mensajes de rsc? (sí | no; por defecto no)"*
 
-   Yes, or no clear answer → do nothing; it is on. No → run `npx @ericrisco/rsc emoji off`: it writes
-   `.rsc/.no-emoji`, and from the next session no reply, commit or rsc message carries an emoji
-   (`emoji on` undoes it). It is a project switch, recorded in `.rsc.json` on the next sync.
+   No, or no clear answer → do nothing; it is off (`.rsc/.no-emoji`): no reply, commit or rsc message
+   carries an emoji. Yes → run `npx @ericrisco/rsc emoji on`: emoji are allowed, and commits still need
+   no gitmoji (`.rsc/.no-gitmoji` stays). Only then ask
+   > *"¿Los commits llevan gitmoji delante del tipo? (sí | no; por defecto no)"*
+
+   Yes → generate the onboarding plan again with `--emoji on --gitmoji on`; the commit guard then asks
+   for one. Both are project switches, recorded in `.rsc.json` on the next sync.
 
 ### Phase 5 — HANDOFF
 

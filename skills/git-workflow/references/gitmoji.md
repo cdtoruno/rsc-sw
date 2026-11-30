@@ -1,8 +1,10 @@
 # gitmoji — the full set, and the tooling that has to accept it
 
-The commit rule lives in `../SKILL.md`: **every commit opens with a gitmoji, then the
-Conventional Commits header.** This file is the lookup table and the tooling escape hatches — read
-it when you need the right glyph for an intention, or when a parser in the repo rejects the format.
+The commit rule lives in `../SKILL.md`: **the Conventional Commits header always, and a gitmoji in
+front of it only where the project chose one** (`--gitmoji on`; otherwise rsc-sw writes
+`.rsc/.no-gitmoji`, and `.rsc/.no-emoji` forbids any emoji). This file is the lookup table and the
+tooling escape hatches — read it when you need the right glyph for an intention, or when a parser in
+the repo rejects the format.
 
 ```text
 <gitmoji> type(scope)!: imperative subject
@@ -157,7 +159,8 @@ hand-picked, which `../SKILL.md` forbids for a reason.
 
 - `gitmoji-cli` (`npm i -g gitmoji-cli`, then `gitmoji -c`) prompts for the emoji and writes the
   commit. Optional — the convention is the rule, the CLI is one way to type it.
-- On Claude Code, rsc wires a `gitmoji-guard` PreToolUse hook that denies a `git commit` whose
-  message has no gitmoji, with the corrected message in the refusal. It only judges messages it can
-  actually read (`-m`, heredoc) and never blocks an editor commit, a `-F` file, or `--amend
-  --no-edit`. Opt out per project with `.rsc/.no-gitmoji`.
+- On Claude Code, rsc wires a `gitmoji-guard` PreToolUse hook. Where the project chose gitmoji (no
+  `.rsc/.no-gitmoji`, no `.rsc/.no-emoji`) it denies a `git commit` whose message has no gitmoji,
+  with the corrected message in the refusal; with `.rsc/.no-gitmoji` it asks for none; with
+  `.rsc/.no-emoji` it refuses any emoji instead. It only judges messages it can actually read
+  (`-m`, heredoc) and never blocks an editor commit, a `-F` file, or `--amend --no-edit`.

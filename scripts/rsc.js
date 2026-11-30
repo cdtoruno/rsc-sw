@@ -78,7 +78,7 @@ const PURGE_HELP = [
 // `--accompaniment` stays listed although the dial is retired: old scripts and agents still pass it,
 // and its value must keep being skipped rather than read as a command or a skill id.
 const GLOBAL_VALUE_FLAGS = new Set([
-  '--topic', '--target', '--technical-level', '--accompaniment', '--project-kind', '--goal', '--goal-base64', '--software-scope', '--workflow', '--emoji', '--ai-attribution', '--accept-plan',
+  '--topic', '--target', '--technical-level', '--accompaniment', '--project-kind', '--goal', '--goal-base64', '--software-scope', '--workflow', '--emoji', '--gitmoji', '--ai-attribution', '--accept-plan',
 ]);
 const COMMANDS = new Set(['ingest', 'copy', 'onboard', 'reassess', 'add', 'install', 'consult', 'catalog', 'audit', 'list', 'doctor', 'memory', 'knowledge-sync', 'git-permissions', 'agent-model', 'agents', 'emoji', 'main', 'isolation', 'sync', 'backups', 'restore', 'upgrade', 'registry', 'worktrees', 'capabilities', 'review', 'risk', 'spec', 'sello', 'repair', 'uninstall', 'purge']);
 // Sync preserves project decisions. Only these explicit transitions clear an opt-out;
@@ -122,6 +122,10 @@ function onboardingInput(targets) {
     const v = flag(name);
     return typeof v === 'string' && !v.startsWith('--') ? v : undefined;
   };
+  // Not given → what the project already decided, so re-onboarding never undoes `rsc emoji off` or a
+  // trailer choice; nothing decided → the fork's defaults (emoji off, gitmoji off, trailer on).
+  const inherited = inheritedDecisions(process.cwd());
+  const emoji = value('emoji') ?? inherited.emoji;
   return {
     schemaVersion: 1,
     technicalLevel: value('technical-level'),
@@ -129,10 +133,10 @@ function onboardingInput(targets) {
     goal: value('goal') || (value('goal-base64') ? decodeGoal(value('goal-base64')) : undefined),
     softwareScope: value('software-scope'),
     workflow: value('workflow'),
-    // Not given → what the project already decided, so re-onboarding never undoes `rsc emoji off`.
-    emoji: value('emoji') ?? (emojiOff(process.cwd()) ? 'off' : undefined),
-    // Same rule for the co-author trailer: flag → this project's decision → the fork's default (on).
-    aiAttribution: value('ai-attribution') ?? inheritedDecisions(process.cwd()).aiAttribution,
+    emoji,
+    // Emoji off is gitmoji off: an explicit `--emoji off` never inherits a gitmoji it cannot have.
+    gitmoji: value('gitmoji') ?? (emoji === 'off' ? 'off' : inherited.gitmoji),
+    aiAttribution: value('ai-attribution') ?? inherited.aiAttribution,
     targets,
   };
 }
@@ -142,7 +146,7 @@ function onboardingRequired(raw, action = 'onboard') {
     code: 'RSC_ONBOARDING_REQUIRED',
     schemaVersion: 1,
     missing: missingOnboardingFields(raw),
-    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --project-kind <software|operations|research|content|mixed> --goal "<what you want>" --target <assistant> (software or mixed also: --software-scope <small|growing|complex> --workflow <main|branches>; any project: --emoji <on|off>, default on; --ai-attribution <on|off>, default on)`,
+    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --project-kind <software|operations|research|content|mixed> --goal "<what you want>" --target <assistant> (software or mixed also: --software-scope <small|growing|complex> --workflow <main|branches>; any project: --emoji <on|off>, default off; --gitmoji <on|off>, default off, on needs --emoji on; --ai-attribution <on|off>, default on)`,
     // Each value is the person's own answer, asked as a question. Never infer one from the code or
     // from a nearby answer: a field test mapped «mixto» to technical and «growing» to small.
     ask: {
@@ -151,7 +155,8 @@ function onboardingRequired(raw, action = 'onboard') {
       goal: 'What do you want this project to achieve?',
       'software-scope': 'How much software work is expected? (small | growing | complex)',
       workflow: 'Code changes: straight on main, or on branches closed with a pull request? (main | branches — recommended: branches only for complex, long-lived code)',
-      emoji: 'Emoji in replies, commits and rsc messages? (on | off — default on)',
+      emoji: 'Emoji in replies, commits and rsc messages? (on | off — default off)',
+      gitmoji: 'Only with emoji on: open every commit with a gitmoji? (on | off — default off)',
       'ai-attribution': 'Keep the Co-Authored-By trailer the assistant adds to commits? The author is always you. (on | off — default on)',
       target: 'Which assistants? (claude, codex, gemini, cursor, opencode, …)',
     },
@@ -198,8 +203,10 @@ function renderPlan(plan, planId) {
   say(`Project: ${plan.record.projectKind}${plan.record.softwareScope ? ` (${plan.record.softwareScope})` : ''}`);
   say(`Technical level: ${plan.record.technicalLevel}`);
   say(`Workflow: ${plan.record.workflow === 'branches' ? 'branches + pull request (the default branch is closed for the agent; it asks before each code change where it goes)' : 'straight on the default branch (no branch questions)'}`);
-  say(`Emoji: ${plan.record.emoji === 'off' ? 'off (no emoji in replies, commits or rsc messages; rsc writes .rsc/.no-emoji)' : 'on (as before)'}`);
-  say('AGENT: ask the person «¿Quieres emoji en las respuestas, los commits y los mensajes de rsc? (sí | no; por defecto sí)». If their answer differs from the line above, generate the plan again with --emoji <on|off>.');
+  say(`Emoji: ${plan.record.emoji === 'on' ? 'on (replies, commits and rsc messages may carry emoji)' : 'off (no emoji in replies, commits or rsc messages; rsc writes .rsc/.no-emoji)'}`);
+  say(`Gitmoji: ${plan.record.gitmoji === 'on' ? 'on (every commit opens with a gitmoji before the Conventional Commits header)' : 'off (plain Conventional Commits header; rsc writes .rsc/.no-gitmoji)'}`);
+  say('AGENT: ask the person «¿Quieres emoji en las respuestas, los commits y los mensajes de rsc? (sí | no; por defecto no)». If their answer differs from the line above, generate the plan again with --emoji <on|off>.');
+  say('AGENT: only if emoji is on, ask «¿Los commits llevan gitmoji delante del tipo? (sí | no; por defecto no)». If their answer differs from the line above, generate the plan again with --gitmoji <on|off>.');
   say(`Co-author trailer: ${plan.record.aiAttribution === 'off' ? 'off (commits and PRs omit the assistant\'s Co-Authored-By; rsc writes .rsc/.no-ai-attribution)' : 'on (the assistant\'s own Co-Authored-By is kept; the author is always the person)'}`);
   say('AGENT: ask the person «¿Los commits llevan la línea Co-Authored-By del asistente? (sí | no; por defecto sí)». If their answer differs from the line above, generate the plan again with --ai-attribution <on|off>.');
   if (plan.record.softwareScope) say('AGENT: ask the person «¿Los cambios de código van directos a main, o con ramas y pull request?» (main | branches; branches is for long-lived, complex code). If their answer differs from the line above, generate the plan again with --workflow <answer>.');
@@ -236,9 +243,9 @@ function renderPlan(plan, planId) {
     `--goal-base64 ${encodeGoal(plan.record.goal)}`,
     ...(plan.record.softwareScope ? [`--software-scope ${plan.record.softwareScope}`] : []),
     ...(plan.record.workflow ? [`--workflow ${plan.record.workflow}`] : []),
-    // Omission inherits the local marker, so an on plan must override an existing off decision.
-    ...(plan.record.emoji === 'off' || emojiOff(process.cwd()) ? [`--emoji ${plan.record.emoji || 'on'}`] : []),
-    // Always explicit: omission inherits the project's decision, and the accept line must name the plan.
+    // Always explicit: omission inherits the project's decisions, and the accept line must name the plan.
+    `--emoji ${plan.record.emoji || 'on'}`,
+    `--gitmoji ${plan.record.gitmoji || (plan.record.emoji === 'off' ? 'off' : 'on')}`,
     `--ai-attribution ${plan.record.aiAttribution || 'on'}`,
     `--target ${plan.record.targets.join(',')}`,
     `--accept-plan ${planId}`,
@@ -281,9 +288,15 @@ async function runOnboarding(targets) {
       raw.workflow = await select('How should code changes land?', branchesFirst ? options.reverse() : options);
     }
     raw.emoji ||= await select('Emoji in replies, commits and rsc messages?', [
-      { key: 'on', label: 'Yes — as rsc does by default' },
-      { key: 'off', label: 'No — words instead, in replies, commits and rsc messages' },
+      { key: 'off', label: 'No — words instead, in replies, commits and rsc messages (default)' },
+      { key: 'on', label: 'Yes — emoji are allowed' },
     ]);
+    if (raw.emoji === 'on') {
+      raw.gitmoji ||= await select('Open every commit with a gitmoji before the Conventional Commits header?', [
+        { key: 'off', label: 'No — plain `type(scope): subject` (default)' },
+        { key: 'on', label: 'Yes — `✨ feat(scope): subject`; the Claude Code commit guard asks for it' },
+      ]);
+    } else if (flag('gitmoji') === undefined) raw.gitmoji = 'off'; // an explicit `--gitmoji on` still fails as invalid
     raw.aiAttribution ||= await select('Keep the Co-Authored-By line the assistant adds to commits? (you stay the author)', [
       { key: 'on', label: 'Yes — keep it, as the assistant does by default' },
       { key: 'off', label: 'No — omit it from commits and pull requests' },
@@ -398,6 +411,7 @@ function runReassessment() {
   say('RSC_REASSESSMENT_RECOMMENDED');
   for (const item of recommendations) say(`  ${item.kind}/${item.id}: ${item.explanation}`);
   const record = recommendations[0].suggestedRecord || plan.record;
+  const now = inheritedDecisions(process.cwd());
   say('Review a new plan; nothing has been installed:');
   say([
     'rsc-sw onboard',
@@ -406,9 +420,10 @@ function runReassessment() {
     `--goal-base64 ${encodeGoal(record.goal)}`,
     ...(record.softwareScope ? [`--software-scope ${record.softwareScope}`] : []),
     ...(record.workflow ? [`--workflow ${record.workflow}`] : []),
-    // What the project holds now (the marker), not what the receipt said when it was accepted.
-    ...(emojiOff(process.cwd()) ? ['--emoji off'] : []),
-    `--ai-attribution ${inheritedDecisions(process.cwd()).aiAttribution || 'on'}`,
+    // What the project holds now (the markers), not what the receipt said when it was accepted.
+    `--emoji ${now.emoji || 'off'}`,
+    `--gitmoji ${now.gitmoji || 'off'}`,
+    `--ai-attribution ${now.aiAttribution || 'on'}`,
     `--target ${record.targets.join(',')}`,
   ].join(' '));
   say('Show the new plan and ask the user to accept its id before applying it.');
@@ -949,8 +964,8 @@ async function main() {
         const rearmOptOuts = EXPLICIT_REARMS[cmd]?.[sub] || [];
         for (const t of targets) await syncInstalled({ target: t, cwd: root, rearmOptOuts });
         return void say(sub === 'off'
-          ? 'rsc emoji off: no reply, commit or rsc message in this project carries an emoji. The next session reads it. Commit .rsc.json so the team gets the same decision.'
-          : 'rsc emoji on: emoji are back in this project, as rsc did before. The next session reads it. Commit .rsc.json so the team gets the same decision.');
+          ? 'rsc emoji off: no reply, commit or rsc message in this project carries an emoji (the default). The next session reads it. Commit .rsc.json so the team gets the same decision.'
+          : 'rsc emoji on: emoji are allowed in this project; commits still need no gitmoji unless the plan chose --gitmoji on. The next session reads it. Commit .rsc.json so the team gets the same decision.');
       }
       if (sub === 'status') return void say(`emoji: ${emojiOff(root) ? 'off' : 'on'}`);
       console.error('Use: rsc emoji <on|off|status>');

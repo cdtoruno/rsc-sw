@@ -1,5 +1,6 @@
 // emoji-off.test.js — `emoji: on|off`, the install question that turns every emoji rsc produces off.
-// One test per point of the contract, plus the proof that "on" (or no marker at all) is exactly as before.
+// One test per point of the contract, plus the proof that no marker at all is exactly as before.
+// rsc-sw D4: `off` is the default, and both emoji and gitmoji are explicit in every record.
 // Glyphs are written as escapes: this file must itself be readable with emoji off.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,36 +34,38 @@ const planId = (cwd, args) => run(cwd, ['onboard', ...args]).stdout.match(/Plan 
 
 // ---- 1. the selector -------------------------------------------------------------
 
-test('emoji 1a: onboarding knows emoji on|off, defaults to on, and rejects anything else', () => {
+test('emoji 1a: onboarding knows emoji on|off, defaults to off (explicitly), and rejects anything else', () => {
   assert.deepEqual(ONBOARDING_VALUES.emoji, ['on', 'off']);
-  assert.ok(!('emoji' in normalizeOnboarding(answers())), 'on is the absence of the key: the record of a plan that does not choose is what it always was');
-  assert.ok(!('emoji' in normalizeOnboarding(answers({ emoji: 'on' }))));
-  assert.equal(normalizeOnboarding(answers({ emoji: ' OFF ' })).emoji, 'off');
-  assert.equal(normalizeOnboarding(answers({ projectKind: 'operations', emoji: 'off' })).emoji, 'off', 'also for non-software projects');
+  assert.equal(normalizeOnboarding(answers()).emoji, 'off', 'off is the default, and it is written in the record');
+  assert.equal(normalizeOnboarding(answers({ emoji: ' ON ' })).emoji, 'on');
+  assert.equal(normalizeOnboarding(answers({ emoji: 'off' })).emoji, 'off');
+  assert.equal(normalizeOnboarding(answers({ projectKind: 'operations', emoji: 'on' })).emoji, 'on', 'also for non-software projects');
   assert.throws(() => normalizeOnboarding(answers({ emoji: 'maybe' })), /emoji/);
 });
 
-test('emoji 1b: off is part of the plan record and of the plan id; on changes nothing', () => {
+test('emoji 1b: on is part of the plan record and of the plan id; off is the same plan as not choosing', () => {
   const dir = fresh();
   const on = buildOnboardingPlan(normalizeOnboarding(answers({ emoji: 'on' })), scanProject(dir));
   const off = buildOnboardingPlan(normalizeOnboarding(answers({ emoji: 'off' })), scanProject(dir));
+  assert.equal(on.record.emoji, 'on');
   assert.equal(off.record.emoji, 'off');
   assert.notEqual(identifyPlan(on), identifyPlan(off));
   const none = buildOnboardingPlan(normalizeOnboarding(answers()), scanProject(dir));
-  assert.equal(identifyPlan(on), identifyPlan(none), 'emoji on is the same plan, with the same id, as not choosing');
-  assert.deepEqual(on, none);
-  assert.ok(!off.governedPaths.includes('.rsc/.no-emoji'), 'the marker is a decision changeable later, not a digested path');
+  assert.equal(identifyPlan(off), identifyPlan(none), 'emoji off is the same plan, with the same id, as not choosing');
+  assert.deepEqual(off, none);
+  for (const plan of [on, off]) assert.ok(!plan.governedPaths.includes('.rsc/.no-emoji'), 'the marker is a decision changeable later, not a digested path');
 });
 
-test('emoji 1c: the preview asks the question in Spanish and the accept line repeats --emoji', () => {
+test('emoji 1c: the preview asks the question in Spanish and the accept line always repeats --emoji', () => {
   const cwd = fresh();
   const out = run(cwd, ['onboard', ...software]).stdout;
-  assert.match(out, /AGENT: ask the person «¿Quieres emoji en las respuestas, los commits y los mensajes de rsc\? \(sí \| no; por defecto sí\)»/);
+  assert.match(out, /AGENT: ask the person «¿Quieres emoji en las respuestas, los commits y los mensajes de rsc\? \(sí \| no; por defecto no\)»/);
   assert.match(out, /--emoji <on\|off>/);
-  assert.doesNotMatch(out.split('\n').find((l) => l.startsWith('Accept exactly')), /--emoji/, 'on is not repeated');
-  const off = run(cwd, ['onboard', ...software, '--emoji', 'off']).stdout;
-  assert.match(off, /Emoji: off/);
-  assert.match(off, /Accept exactly this plan: .*--emoji off .*--accept-plan/);
+  assert.match(out, /Emoji: off/);
+  assert.match(out.split('\n').find((l) => l.startsWith('Accept exactly')), / --emoji off --gitmoji off /, 'the default is repeated too');
+  const on = run(cwd, ['onboard', ...software, '--emoji', 'on']).stdout;
+  assert.match(on, /Emoji: on/);
+  assert.match(on, /Accept exactly this plan: .*--emoji on --gitmoji off .*--accept-plan/);
   const bad = run(cwd, ['onboard', ...software, '--emoji', 'quizas']);
   assert.notEqual(bad.status, 0);
 });
@@ -93,10 +96,15 @@ test('emoji 1e: emoji is a project decision, listed in the opt-out table', () =>
 
 // ---- 2. changing it later --------------------------------------------------------
 
-test('emoji 2: `rsc emoji off|on` writes and removes the marker, records it in .rsc.json, and doctor reports it', async () => {
+test('emoji 2: `rsc emoji on|off` removes and writes the marker, records it in .rsc.json, and doctor reports it', async () => {
   const cwd = fresh();
   assert.equal(run(cwd, ['onboard', ...software, '--accept-plan', planId(cwd, software)]).status, 0);
   const { doctor } = await import('../scripts/doctor.js');
+  assert.equal(doctor({ cwd, target: 'claude' }).emoji, 'off', 'the default install has emoji off');
+  assert.ok(existsSync(join(cwd, '.rsc', '.no-emoji')));
+  const first = run(cwd, ['emoji', 'on']);
+  assert.equal(first.status, 0, first.stderr);
+  assert.ok(!existsSync(join(cwd, '.rsc', '.no-emoji')));
   assert.equal(doctor({ cwd, target: 'claude' }).emoji, 'on');
 
   const off = run(cwd, ['emoji', 'off']);
@@ -253,5 +261,5 @@ test('emoji 6: orient, its contract and git-workflow say what to do with .no-emo
   }
   assert.match(read('skills/orient/references/orientation-contract.md'), /Dónde estás:/);
   assert.match(read('skills/init/SKILL.md'), /--emoji/);
-  assert.match(read('README.md'), /rsc emoji <on\|off>/);
+  assert.match(read('README.md'), /rsc-sw emoji <on\|off>/);
 });

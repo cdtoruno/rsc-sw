@@ -138,7 +138,7 @@ Stacked PR / feature-track support still fits inside the three landing options: 
 
 ```bash
 git switch main && git pull --ff-only
-git merge --no-ff feature/<slug> -m "✨ feat: <what shipped> (<spec-slug>)"   # author: the configured git user
+git merge --no-ff feature/<slug> -m "feat: <what shipped> (<spec-slug>)"   # author: the configured git user
 git push origin main
 # the merge above already retired the worktree and its branch: post-merge does it
 git branch -d feature/<slug> 2>/dev/null || true   # no worktree involved? then the branch alone
@@ -158,7 +158,7 @@ Write the **commit(s)** clean, push, then open the PR with `gh`. The PR body lin
 ```bash
 git push -u origin feature/<slug>
 gh pr create \
-  --title "✨ feat: <what shipped> (<spec-slug>)" \
+  --title "feat: <what shipped> (<spec-slug>)" \
   --body-file /tmp/ship-pr-body.md          # body authored per the template below — footer per .rsc/.no-ai-attribution
 ```
 
@@ -224,7 +224,7 @@ reaper — it owns its own lifecycle and its tracking has to stay consistent.
 
 The commit is the durable record. Make it describe the change and tie it to the spec — and keep it the responsible person's.
 
-- **Subject:** `<gitmoji> type: imperative summary (<spec-slug>)` — `✨ feat:`, `🐛 fix:`, `♻️ refactor:`, etc. Under ~72 chars. The gitmoji is **not optional**: on Claude Code a PreToolUse guard denies a `git commit -m` without one, and the refusal hands back the corrected message. Emoji → intention table: `../git-workflow/references/gitmoji.md`.
+- **Subject:** `type: imperative summary (<spec-slug>)` — `feat:`, `fix:`, `refactor:`, etc. Under ~72 chars. A gitmoji opens it **only where the project chose one** (no `.rsc/.no-gitmoji`, no `.rsc/.no-emoji`): then it is `✨ feat:`, and on Claude Code a PreToolUse guard denies a `git commit -m` without one, handing back the corrected message. With `.rsc/.no-emoji`, no emoji at all. Emoji → intention table: `../git-workflow/references/gitmoji.md`.
 - **Body:** *why*, not a restatement of the diff. Reference the spec slug and any decision logged in `decisions.md`.
 - **Footer:** issue/PR refs, plus the `Co-Authored-By` trailer the assistant adds on its own — kept by default. **With `.rsc/.no-ai-attribution`: no `Co-Authored-By` for any AI, no "generated with" line** — this is where it sneaks in, so leave the footer clean. Never hand-write a trailer the assistant did not add.
 
@@ -250,7 +250,7 @@ In the `orient` voice: the explainer, the checklist result in one line, the thre
 | "`main` is protected but I'll just force-merge, I'm sure" | Protected means PR. Don't bypass the gate the repo deliberately set. |
 | "No remote and the guard denies the merge — I'll merge another way" | The denial is the answer. Park the branch with the merge command for the human. |
 | "I'll rebase and resolve conflicts during the merge" | Resolve before. A conflicted merge commit hides what actually shipped. |
-| "The gitmoji is decoration, the conventional type is what matters" | Both ship or neither does. The type is for tooling, the emoji for the human scanning `git log` — and the guard denies the commit either way. |
+| "I'll add a gitmoji anyway / leave it out anyway" | The project decides, not the commit: a gitmoji only without `.rsc/.no-gitmoji` (then the guard requires it), no emoji at all with `.rsc/.no-emoji` (then the guard refuses one). The type ships every time. |
 | "This branch is dead, I'll just delete it" | Discard is destructive — confirm with the quoted branch name and log why first. |
 | "Squash everything, history doesn't matter" | Squash noise, preserve meaning. The history is the next reader's spec. |
 | "There's a key in the diff but it's a test key" | A secret in the diff is a blocker regardless. Pull it out before landing. |

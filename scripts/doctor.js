@@ -324,11 +324,15 @@ export function doctor({ target, home, cwd }) {
     ownSkills: ownSkillsIn(paths, readProjectManifest(root)?.ownSkills || []),
     sello: selloStatus(root),
     asddGate: existsSync(join(root, '.rsc', '.no-asdd-gate')) ? { state: 'off-by-choice' } : existsSync(join(root, '.rsc', 'asdd-gate.mjs')) ? (() => { const p = readPolicy(root); return { state: p.error ? 'invalid-policy' : p.trunk ? 'ready' : 'no-trunk', trunk: p.trunk, policySource: p.source, ...(p.error || !p.trunk ? { action: p.error || 'Set origin/HEAD or configure a trunk before relying on ASDD branch checks.' } : {}) }; })() : { state: 'not-installed' },
-    // An inert gate must never read as an armed one (the same rule the sello follows):
-    // the gitmoji guard has a per-project kill switch, so say which state it is in.
-    gitmojiGuard: state.policy?.gitmojiGuard === false
+    // An inert gate must never read as an armed one (the same rule the sello follows). The guard is
+    // a Claude Code hook that only exists with code hooks, so any other target reports it deferred;
+    // where it runs, `.no-emoji` turns it into an emoji veto and `.no-gitmoji` makes it inert.
+    gitmojiGuard: target !== 'claude' || state.policy?.gitmojiGuard === false || state.policy?.codeHooks === false
       ? 'deferred'
+      : existsSync(join(root, '.rsc', '.no-emoji')) ? 'emoji-veto'
       : existsSync(join(root, '.rsc', '.no-gitmoji')) ? 'opted-out' : 'armed',
+    // The project's convention, whatever enforces it: gitmoji only with emoji on and no `.no-gitmoji`.
+    gitmojiConvention: existsSync(join(root, '.rsc', '.no-emoji')) || existsSync(join(root, '.rsc', '.no-gitmoji')) ? 'off' : 'on',
     // `rsc emoji on|off`: whether rsc may use emoji at all in this project.
     emoji: existsSync(join(root, '.rsc', '.no-emoji')) ? 'off' : 'on',
     // Whether commits keep the assistant's own Co-Authored-By trailer (`.rsc/.no-ai-attribution` = off).

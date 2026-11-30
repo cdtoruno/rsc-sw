@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { normalizeOnboarding, scanProject, buildOnboardingPlan, identifyPlan } from '../scripts/lib/onboarding.js';
-import { applyAcceptedOnboarding, verifyOnboarding, ensureHarnessSkeleton, missingHarnessFloor, harnessReadiness } from '../scripts/lib/onboarding-apply.js';
+import { applyAcceptedOnboarding, verifyOnboarding, ensureHarnessSkeleton, missingHarnessFloor, harnessReadiness, MUTABLE_DECISION_MARKERS, applyEmojiDecision, applyGitmojiDecision } from '../scripts/lib/onboarding-apply.js';
+import { gitPermissionsPath } from '../targets/git-permissions.js';
 
 test('post-apply verification names a missing managed artifact and prevents a ready verdict', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-verify-'));
@@ -299,6 +300,20 @@ test('a repeated application records conserved provenance', async () => {
   assert.ok(Object.values(receipt.provenance.targets).every((v) => v === 'conserved'));
 });
 
+// F1-R1-18 — a file onboarding leaves behind is governed by the plan (digested), a mutable decision
+// marker or a git-permissions file (both only snapshotted by the transaction). Nothing else.
+function routeClassifier(cwd, plan) {
+  const backedUp = new Set([
+    ...MUTABLE_DECISION_MARKERS,
+    ...plan.policy.targets.map((t) => gitPermissionsPath(t, cwd)).filter(Boolean).map((p) => relative(cwd, p).split(sep).join('/')),
+  ]);
+  return (file) => backedUp.has(file) || plan.governedPaths.some((owned) => {
+    if (owned === file || (owned.endsWith('/') && file.startsWith(owned))) return true;
+    const path = join(cwd, owned);
+    return existsSync(path) && lstatSync(path).isDirectory() && file.startsWith(`${owned}/`);
+  });
+}
+
 test('every route materialized by onboarding is declared by the accepted plan', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-route-inventory-'));
   const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
@@ -313,12 +328,21 @@ test('every route materialized by onboarding is declared by the accepted plan', 
     }
   };
   walk(cwd);
-  for (const file of files) {
-    assert.ok(plan.governedPaths.some((owned) => {
-      if (owned === file || (owned.endsWith('/') && file.startsWith(owned))) return true;
-      const path = join(cwd, owned);
-      return existsSync(path) && lstatSync(path).isDirectory() && file.startsWith(`${owned}/`);
-    }), `${file} is absent from governedPaths`);
+  const accepted = routeClassifier(cwd, plan);
+  for (const file of files) assert.ok(accepted(file), `${file} is absent from governedPaths and from the backed-up routes`);
+  assert.ok(files.includes('.rsc/.no-emoji') && files.includes('.rsc/.no-gitmoji'), 'the default decisions are on disk');
+  for (const marker of MUTABLE_DECISION_MARKERS) assert.ok(!plan.governedPaths.includes(marker), `${marker} is never digested`);
+
+  // The classifier is not a blanket: an unknown file under .rsc/ is caught.
+  writeFileSync(join(cwd, '.rsc', '.stray'), '');
+  assert.equal(accepted('.rsc/.stray'), false);
+
+  // And toggling the decisions later is not drift.
+  rmSync(join(cwd, '.rsc', '.stray'));
+  for (const [emoji, gitmoji] of [['on', 'off'], ['on', 'on'], ['off', 'off']]) {
+    applyEmojiDecision(cwd, emoji);
+    applyGitmojiDecision(cwd, gitmoji);
+    assert.deepEqual(verifyOnboarding(cwd, plan, identifyPlan(plan)), [], `emoji ${emoji}, gitmoji ${gitmoji}`);
   }
 });
 

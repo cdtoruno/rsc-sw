@@ -102,6 +102,7 @@ function recoveryCommand(plan, planId) {
     ...(record.workflow ? [`--workflow ${record.workflow}`] : []),
     // Rollback may restore an off marker: retry the accepted choice, not that local default.
     `--emoji ${record.emoji || 'on'}`,
+    `--gitmoji ${record.gitmoji || (record.emoji === 'off' ? 'off' : 'on')}`,
     `--ai-attribution ${record.aiAttribution || 'on'}`,
     `--target ${record.targets.join(',')}`,
     `--accept-plan ${planId}`,
@@ -275,12 +276,20 @@ export function applyWorkflowDecision(cwd, workflow) {
 /**
  * The install-time answer «emoji on | off» is the project's `.rsc/.no-emoji`, the same marker
  * `rsc emoji off` writes (a PROJECT opt-out, recorded in .rsc.json by the install below, rebuilt in a
- * clone). A record without `emoji` is `on`: the marker goes. It is NOT a governed path: `rsc emoji`
+ * clone). rsc-sw D4: anything but an explicit `on` writes it. It is NOT a governed path: `rsc emoji`
  * changes it later, and a digest of it would read that change as drift.
  */
 export function applyEmojiDecision(cwd, emoji) {
-  const marker = join(cwd, '.rsc', '.no-emoji');
-  if (emoji === 'off') {
+  writeDecisionMarker(join(cwd, '.rsc', '.no-emoji'), emoji !== 'on');
+}
+
+/** «gitmoji on | off» is `.rsc/.no-gitmoji`, read by the commit guard. Anything but `on` writes it. */
+export function applyGitmojiDecision(cwd, gitmoji) {
+  writeDecisionMarker(join(cwd, '.rsc', '.no-gitmoji'), gitmoji !== 'on');
+}
+
+function writeDecisionMarker(marker, present) {
+  if (present) {
     mkdirSync(dirname(marker), { recursive: true });
     writeFileSync(marker, '');
   } else rmSync(marker, { force: true });
@@ -306,6 +315,7 @@ export function applyAttributionDecision(cwd, aiAttribution) {
  */
 export const MUTABLE_DECISION_MARKERS = Object.freeze([
   '.rsc/.no-emoji',
+  '.rsc/.no-gitmoji',
   '.rsc/.no-ai-attribution',
   '.rsc/attribution-default',
 ]);
@@ -352,6 +362,7 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
   try {
     applyWorkflowDecision(cwd, plan.record.workflow);
     applyEmojiDecision(cwd, plan.record.emoji);
+    applyGitmojiDecision(cwd, plan.record.gitmoji);
     applyAttributionDecision(cwd, plan.record.aiAttribution);
     for (const target of previousPlan?.policy?.targets || []) {
       if (!plan.policy.targets.includes(target)) removeTargetInstall({ cwd, target });

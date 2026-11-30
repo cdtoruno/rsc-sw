@@ -20,6 +20,13 @@ export const UPDATE_NOTE = '**rsc-sw updates.** rsc-sw never checks for or insta
   + 'without a session-start hook, run `node .rsc/auto-update.mjs` once on the first turn of a session and relay any '
   + 'notice it prints in one line. To update: refresh the rsc-sw checkout, then run `rsc-sw sync`.\n';
 
+// The same reason for emoji: Claude Code's session-start rewrites the body when `.rsc/.no-emoji` exists,
+// and a rules file has nobody to do that. Static and conditional, like UPDATE_NOTE, so the block — and
+// the digest of the file that holds it — does not change when `rsc emoji on|off` does.
+export const EMOJI_NOTE = '**Emoji.** If `.rsc/.no-emoji` exists in this project, no reply, commit, pull request or '
+  + 'document carries an emoji, even when a skill or a template shows one: close each turn with the brújula in words '
+  + '(«Dónde estás:», «Siguiente:», and «Hecho:» or «Decidido:» when they carry something).\n';
+
 export function writeSkill(id, fromDir, toPath) {
   return linkOrCopy(fromDir, toPath);
 }
@@ -29,7 +36,7 @@ export function wireHook(paths, sourceMd, policy = {}) {
   const body = policy.codeHooks === false
     ? `# rsc-suggest — always-on operations layer\n\nRead \`02-DOCS/wiki/harness/user-profile.md\` before acting. Use \`orient\` to keep the user situated and \`suggest\` to offer a missing skill only when the current task needs it. Close with the configured orientation block.\n`
     : full;
-  const block = `${MARK_START}\n${body}\n${UPDATE_NOTE}\n${MARK_END}`;
+  const block = `${MARK_START}\n${body}\n${EMOJI_NOTE}\n${UPDATE_NOTE}\n${MARK_END}`;
   let doc = existsSync(paths.hookTarget) ? readFileSync(paths.hookTarget, 'utf8') : '';
   if (doc.includes(MARK_START)) {
     doc = doc.replace(new RegExp(`${MARK_START}[\\s\\S]*?${MARK_END}`), block);

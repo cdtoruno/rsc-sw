@@ -40,7 +40,7 @@ version: v1.0.0
 
 7. Naming & structure: <directory layout, module boundaries, file naming>.
 8. API & errors: <error shape, status codes, response envelope> where applicable.
-9. Commit messages: <format, e.g. gitmoji + Conventional Commits — `✨ feat(scope): subject`>.
+9. Commit messages: <format, e.g. Conventional Commits — `feat(scope): subject`; a gitmoji in front only if the project chose it (`--gitmoji on`)>.
 
 ## 4. Branching & shipping
 

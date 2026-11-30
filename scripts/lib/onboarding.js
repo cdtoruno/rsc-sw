@@ -18,6 +18,8 @@ export const ONBOARDING_VALUES = Object.freeze({
   workflow: ['main', 'branches'],
   // Whether rsc may use emoji: in replies, in the commits it asks for, in its own output. `off` is `.rsc/.no-emoji`.
   emoji: ['on', 'off'],
+  // Whether commits open with a gitmoji (rsc-sw D4). `off` is `.rsc/.no-gitmoji`; `on` needs emoji on.
+  gitmoji: ['on', 'off'],
   // Whether commits and PRs keep the Co-Authored-By trailer the assistant adds on its own (rsc-sw D3).
   // `on` keeps it (the author is still the person); `off` is `.rsc/.no-ai-attribution`.
   aiAttribution: ['on', 'off'],
@@ -65,9 +67,11 @@ export function normalizeOnboarding(raw = {}) {
   const workflow = needsScope
     ? (clean(raw.workflow) ? oneOf('workflow', clean(raw.workflow).toLowerCase(), ONBOARDING_VALUES.workflow) : recommendedWorkflow(softwareScope))
     : 'main';
-  // Asked at install for every kind of project. `on` is the absence of the key, so a plan that does not
-  // choose is exactly the plan it always was (same record, same id).
-  const emoji = clean(raw.emoji) ? oneOf('emoji', clean(raw.emoji).toLowerCase(), ONBOARDING_VALUES.emoji) : 'on';
+  // Asked at install for every kind of project. rsc-sw D4: both off unless chosen, and always explicit,
+  // so a fork plan never shares its record (or its id) with an upstream plan that had no such keys.
+  const emoji = clean(raw.emoji) ? oneOf('emoji', clean(raw.emoji).toLowerCase(), ONBOARDING_VALUES.emoji) : 'off';
+  const gitmoji = clean(raw.gitmoji) ? oneOf('gitmoji', clean(raw.gitmoji).toLowerCase(), ONBOARDING_VALUES.gitmoji) : 'off';
+  if (gitmoji === 'on' && emoji !== 'on') throw new Error('invalid gitmoji: on requires emoji on');
   // Always explicit (rsc-sw): a plan of the fork never shares its record, or its id, with an upstream
   // plan that had no such key. Old receipts are read as they are and never renormalized.
   const aiAttribution = clean(raw.aiAttribution)
@@ -80,7 +84,8 @@ export function normalizeOnboarding(raw = {}) {
     goal,
     ...(needsScope ? { softwareScope } : {}),
     workflow,
-    ...(emoji === 'off' ? { emoji } : {}),
+    emoji,
+    gitmoji,
     aiAttribution,
     targets,
   };
@@ -94,14 +99,17 @@ export function normalizeOnboarding(raw = {}) {
  * defaults. Leftovers under `.rsc/backups/` prove nothing, so they are never looked at.
  */
 export function inheritedDecisions(cwd = process.cwd()) {
-  if (installedTargets(cwd).length > 0) {
-    const off = (name) => existsSync(join(cwd, '.rsc', `.no-${name}`));
-    return { aiAttribution: off('ai-attribution') ? 'off' : 'on' };
-  }
+  // `.no-emoji` wins over the convention, as the commit guard reads it: emoji off is gitmoji off, so an
+  // upstream project with only `.no-emoji` is inherited as off/off and never as an invalid off/on.
+  const read = (off) => {
+    const emoji = off('emoji') ? 'off' : 'on';
+    return { emoji, gitmoji: emoji === 'off' || off('gitmoji') ? 'off' : 'on', aiAttribution: off('ai-attribution') ? 'off' : 'on' };
+  };
+  if (installedTargets(cwd).length > 0) return read((name) => existsSync(join(cwd, '.rsc', `.no-${name}`)));
   const manifest = readManifest(cwd);
   if (Array.isArray(manifest?.targets) && manifest.targets.length && Array.isArray(manifest?.skills) && manifest.skills.length) {
     const declared = projectOptOuts(manifest.optOuts);
-    return { aiAttribution: declared.includes('ai-attribution') ? 'off' : 'on' };
+    return read((name) => declared.includes(name));
   }
   return {};
 }
@@ -348,9 +356,23 @@ export function buildOnboardingPlan(record, evidence) {
   decisions.push(hooks
     ? selected('code-hooks', 'hook', 'The accepted software workflow needs its deterministic code gates.')
     : deferred('code-hooks', 'hook', 'Code-only gates would add unrelated behavior to this project.', ['a substantial software workflow is accepted'], softwareTriggers));
+  // The guard is AVAILABLE where Claude Code has code hooks; what it does there follows the conventions.
+  const guardMode = normalized.emoji === 'off'
+    ? 'it refuses a commit message that carries an emoji (.rsc/.no-emoji)'
+    : normalized.gitmoji === 'off'
+    ? 'it stays inert: emoji are allowed and no gitmoji is required (.rsc/.no-gitmoji)'
+    : 'it requires a gitmoji in front of the Conventional Commits header';
   decisions.push(gitmojiGuard
-    ? selected('gitmoji-guard', 'guard', 'Claude Code supports the commit guard and the accepted code policy includes it.')
+    ? selected('gitmoji-guard', 'guard', `Claude Code supports the commit guard and the accepted code policy includes it; ${guardMode}.`)
     : deferred('gitmoji-guard', 'guard', 'No selected target and project policy justify this Claude-only commit guard.', ['Claude Code is selected and a governed software workflow adopts the convention'], [{ type: 'software-trigger-and-claude' }]));
+  decisions.push(normalized.emoji === 'on'
+    ? selected('emoji', 'convention', 'Replies, commits and rsc messages may use emoji.')
+    : excluded('emoji', 'convention', 'No reply, commit or rsc message carries an emoji (.rsc/.no-emoji).', 'declared-intent'));
+  decisions.push(normalized.gitmoji === 'on'
+    ? selected('gitmoji', 'convention', gitmojiGuard
+      ? 'Commits open with a gitmoji in front of the Conventional Commits header; the Claude Code commit guard requires it.'
+      : 'Commits open with a gitmoji in front of the Conventional Commits header; nothing enforces it here, the skills ask for it.')
+    : excluded('gitmoji', 'convention', 'Commits use the plain Conventional Commits header, with no gitmoji (.rsc/.no-gitmoji).', 'declared-intent'));
   decisions.push(normalized.aiAttribution === 'off'
     ? excluded('ai-attribution', 'convention', 'Commits and pull requests omit the Co-Authored-By trailer the assistant adds; the author is always the person (.rsc/.no-ai-attribution).', 'declared-intent')
     : selected('ai-attribution', 'convention', 'Commits and pull requests keep the Co-Authored-By trailer the assistant adds on its own; the author is always the person.'));

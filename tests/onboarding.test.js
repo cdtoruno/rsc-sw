@@ -38,6 +38,8 @@ test('normalizes an agent record to the same values used by the terminal adapter
     // Not asked in these answers → the recommendation for the scope: small code works on main.
     workflow: 'main',
     // rsc-sw: always explicit, so a fork plan never shares its id with an upstream one.
+    emoji: 'off',
+    gitmoji: 'off',
     aiAttribution: 'on',
     targets: ['codex'],
   });

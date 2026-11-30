@@ -41,9 +41,9 @@ test('r1-1: reassess prints the state of the project, not the receipt', () => {
   for (let i = 0; i < 6; i++) writeFileSync(join(cwd, `new-${i}.js`), 'export {};');
   const on = run(cwd, ['reassess']).stdout;
   assert.match(on, /RSC_REASSESSMENT_RECOMMENDED/);
-  assert.doesNotMatch(on, /--emoji/, 'the project has emoji on: nothing to repeat');
+  assert.match(on, /onboard .*--emoji on --gitmoji off /, 'the project has emoji on (and no gitmoji): said explicitly, against the receipt');
   assert.equal(run(cwd, ['emoji', 'off']).status, 0);
-  assert.match(run(cwd, ['reassess']).stdout, /onboard .*--emoji off /, 'the project has emoji off: the command keeps it');
+  assert.match(run(cwd, ['reassess']).stdout, /onboard .*--emoji off --gitmoji off /, 'the project has emoji off: the command keeps it');
 });
 
 test('r1-2: changing emoji with the command leaves no drift in the accepted plan', () => {
@@ -106,12 +106,14 @@ test('r1-4b: JSON the CLI prints is data, and say() does not touch it', () => {
   assert.equal(seen[1], 'a -> b');
 });
 
-test('r1-5: without --emoji the record is the one upstream makes, and the accept line has no --emoji', () => {
+test('r1-5: without --emoji the record says off/off explicitly, unlike upstream, and so does the accept line', () => {
   const cwd = fresh();
   const out = run(cwd, ['onboard', ...software]).stdout;
-  assert.doesNotMatch(out.split('\n').find((l) => l.startsWith('Accept exactly')), /--emoji/);
+  assert.match(out.split('\n').find((l) => l.startsWith('Accept exactly')), / --emoji off --gitmoji off --ai-attribution on /);
   const record = normalizeOnboarding({ technicalLevel: 'technical', projectKind: 'software', softwareScope: 'small', goal: 'A calculator', targets: ['claude'] });
-  assert.deepEqual(Object.keys(record), ['schemaVersion', 'technicalLevel', 'projectKind', 'goal', 'softwareScope', 'workflow', 'aiAttribution', 'targets']);
+  assert.deepEqual(Object.keys(record), ['schemaVersion', 'technicalLevel', 'projectKind', 'goal', 'softwareScope', 'workflow', 'emoji', 'gitmoji', 'aiAttribution', 'targets']);
+  assert.equal(record.emoji, 'off');
+  assert.equal(record.gitmoji, 'off');
 });
 
 test('r1-6: with the marker the animated banner and select() draw no sparkle glyphs', () => {

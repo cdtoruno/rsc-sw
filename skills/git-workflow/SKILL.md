@@ -44,12 +44,14 @@ Good  fix/expired-refresh-token-401
 Good  chore/bump-node-22
 ```
 
-## Commit grammar — gitmoji + Conventional Commits
+## Commit grammar — Conventional Commits, gitmoji where the project chose it
 
-Write every commit to **Conventional Commits 1.0.0**, opened by a **gitmoji**. The structure:
+Write every commit to **Conventional Commits 1.0.0**. Whether a **gitmoji** opens it is the project's
+choice, and the default is no: rsc-sw installs `.rsc/.no-gitmoji` (and `.rsc/.no-emoji`) unless the
+plan said `--gitmoji on`. The structure:
 
 ```text
-<gitmoji> type(scope)!: subject
+type(scope)!: subject
 
 body — what changed and why, wrapped, optional
 
@@ -57,11 +59,15 @@ BREAKING CHANGE: description of the incompatible change
 Fixes #123
 ```
 
-- With `.rsc/.no-emoji` (`rsc emoji off`) this reverses: **no gitmoji**, no emoji or `:shortcode:` in
+- With `.rsc/.no-emoji` (`rsc emoji off`, the default): **no gitmoji**, no emoji or `:shortcode:` in
   any commit or pull request, only `type(scope)!: subject`. The commit guard then refuses a message
-  that carries one. The rest of this section applies without the glyph.
-- The **gitmoji is mandatory** and comes first — the intention of the change, readable in one glyph
-  when you scan `git log --oneline`. `type` is what tooling reads; the emoji is what humans read.
+  that carries one.
+- With `.rsc/.no-gitmoji` and emoji allowed: the plain header is still the form; a gitmoji is neither
+  required nor refused.
+- With **neither marker** the project chose gitmoji: every commit opens with one —
+  `<gitmoji> type(scope)!: subject` — the intention of the change, readable in one glyph when you scan
+  `git log --oneline`. `type` is what tooling reads; the emoji is what humans read. On Claude Code the
+  commit guard then requires it.
 - `type` is mandatory. `scope` in parentheses is optional. `!` before the colon marks a breaking change.
 - Subject: imperative mood ("add", not "added"/"adds"), ≤72 chars, no trailing period.
 - Body explains *why*, not *what the diff already shows*. Separate from subject by a blank line.
@@ -97,17 +103,17 @@ hotfix, 🩹 for a trivial non-critical fix, 🔥 for a deletion, 🚚 for a ren
 Bad   fix stuff
 Bad   updates
 Bad   Fixed the login bug.            (past tense, capitalized, trailing period)
-Bad   fix(auth): reject expired refresh tokens        (no gitmoji)
 Bad   ✨ added a search endpoint                       (gitmoji but no type → no derivable bump)
-Good  🐛 fix(auth): reject expired refresh tokens
-Good  ✨ feat(api): add /v2/search endpoint with cursor paging
-Good  ♻️ refactor(parser): extract token scanner, no behavior change
+Good  fix(auth): reject expired refresh tokens
+Good  feat(api): add /v2/search endpoint with cursor paging
+Good  refactor(parser): extract token scanner, no behavior change
+Good  🐛 fix(auth): reject expired refresh tokens       (only where the project chose gitmoji)
 ```
 
 A breaking change, both forms equivalent:
 
 ```text
-💥 feat(api)!: drop the legacy /v1 search endpoint
+feat(api)!: drop the legacy /v1 search endpoint
 
 BREAKING CHANGE: /v1/search is removed; callers must migrate to /v2/search.
 ```
@@ -115,7 +121,7 @@ BREAKING CHANGE: /v1/search is removed; callers must migrate to /v2/search.
 If the repo runs a **strict** conventional parser (commitlint, semantic-release) it anchors the type
 at position 0 and rejects the emoji prefix. Either widen its `headerPattern` — the config is in
 `references/gitmoji.md` — or move the emoji behind the header (`feat(api): ✨ add cursor paging`),
-which every parser accepts. Both forms satisfy this convention; dropping the gitmoji does not.
+which every parser accepts. Both forms satisfy a project that chose gitmoji; dropping it there does not.
 
 **Authorship is always the human author — the configured git user**, never `--author` an AI. The `Co-Authored-By`
 trailer the assistant adds on its own is kept by default; with `.rsc/.no-ai-attribution` there is no AI
@@ -129,7 +135,7 @@ Decide by who else has the commits. The lease rule below is non-negotiable.
 |------------------------------------------------------|------------------------------------------------------|------------------------------------------------------------|
 | Private branch, only you have it, want linear history | `git rebase main`, then `git push --force-with-lease`| rebase rewrites hashes; safe because nobody built on them  |
 | Branch others have pulled / built on                  | `git merge main` — **never** rebase it               | rebase changes every hash; collaborators' work diverges    |
-| Noisy PR (many `wip` commits)                         | squash-merge into one gitmoji + conventional commit            | `main` gets one meaningful entry, not 9 scratch commits    |
+| Noisy PR (many `wip` commits)                         | squash-merge into one conventional commit            | `main` gets one meaningful entry, not 9 scratch commits    |
 | Already pushed, shared, *and* you rewrote it          | **STOP** — coordinate, or `git revert` instead       | force-pushing shared history breaks everyone downstream     |
 
 After a rebase, push with `--force-with-lease`, never bare `--force`:
@@ -194,8 +200,8 @@ enough to hand over. Setting up the isolated checkout *before* you start coding 
 | Anti-pattern                                          | Why it hurts                                              | Instead                                              |
 |-------------------------------------------------------|-----------------------------------------------------------|------------------------------------------------------|
 | `git push --force` on a shared branch                 | silently erases teammates' commits                        | `--force-with-lease`, or don't rewrite shared history |
-| `git commit -m "wip"` / `"fix"` / `"updates"`         | the log carries zero signal for the next reader           | `<gitmoji> type(scope): imperative subject`           |
-| Commit message with no gitmoji                         | `git log --oneline` reads as a wall of undifferentiated text | pick the intention's emoji (`references/gitmoji.md`) |
+| `git commit -m "wip"` / `"fix"` / `"updates"`         | the log carries zero signal for the next reader           | `type(scope): imperative subject`                     |
+| Gitmoji against the project's choice                  | an emoji under `.rsc/.no-emoji`, or none where gitmoji was chosen | follow `.rsc/.no-emoji` / `.rsc/.no-gitmoji` (`references/gitmoji.md`) |
 | Mixing unrelated changes in one commit                | can't revert or review one concern in isolation           | one logical change per commit                         |
 | Long-lived branch (weeks)                             | diverges from `main`, merge becomes a battle              | short-lived; rebase or merge `main` in often          |
 | Hand-computing the semver bump                        | breaking change shipped as a MINOR → broken downstream    | derive the bump from the commit log                   |
@@ -210,7 +216,7 @@ enough to hand over. Setting up the isolated checkout *before* you start coding 
 
 - [ ] Working tree clean (`git status`), no stray or generated files staged.
 - [ ] Branch rebased on / merged with current `main`; no avoidable conflicts.
-- [ ] Every commit carries its gitmoji **and** a conventional header; `wip`/scratch commits squashed away.
+- [ ] Every commit carries a conventional header (and its gitmoji only where the project chose them); `wip`/scratch commits squashed away.
 - [ ] No secrets; author is the configured git user; no AI trailers when `.rsc/.no-ai-attribution` exists.
 - [ ] PR body explains the why and links the issue (`Fixes #`).
 - [ ] (Release) version bump **derived from the commit log**, tag is `vX.Y.Z`, annotated.
