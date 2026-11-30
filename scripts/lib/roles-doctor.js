@@ -13,16 +13,35 @@ import TOML from '@iarna/toml';
 import { ROLE_SKILLS, ROLES_PACKAGE_DIR, formatRoles, parseRoles } from './roles-onboarding.js';
 
 const CLIS = Object.freeze(['agy', 'claude', 'codex']);
-const VERSION_LINE = 80;
+
+// Only a whole line in the shape each CLI prints is recognised, and only the numeric triple is
+// published: a suffix is validated and dropped, so no other text of `--version` (an update notice, a
+// path, a token) ever reaches the report. stderr is never read.
+const N = '(\\d{1,6}\\.\\d{1,6}\\.\\d{1,6})';
+const SUF = '(?:[-+][0-9A-Za-z.-]{1,40})?';
+const FORMAS = Object.freeze({
+  agy: [new RegExp(`^v?${N}${SUF}$`), new RegExp(`^agy\\s+v?${N}${SUF}$`)],
+  claude: [new RegExp(`^v?${N}${SUF}$`), new RegExp(`^${N}${SUF} \\(Claude Code\\)$`), new RegExp(`^claude\\s+v?${N}${SUF}$`)],
+  codex: [new RegExp(`^v?${N}${SUF}$`), new RegExp(`^codex-cli\\s+v?${N}${SUF}$`)],
+});
+
+/** `x.y.z` from the first recognised `--version` line of `bin`, or null. */
+export function versionDe(bin, stdout) {
+  for (const raw of String(stdout || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.length > 80) continue;
+    for (const rx of FORMAS[bin] || []) {
+      const m = rx.exec(line);
+      if (m) return m[1];
+    }
+  }
+  return null;
+}
 
 function probeCli(bin, env) {
   const res = spawnSync(bin, ['--version'], { encoding: 'utf8', shell: false, windowsHide: true, timeout: 2000, env, stdio: ['ignore', 'pipe', 'pipe'] });
   if (res.error?.code === 'ENOENT') return { present: false, version: null };
-  const line = String(res.stdout || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
-  return {
-    present: true,
-    version: !res.error && res.status === 0 && line ? line.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, VERSION_LINE) : null,
-  };
+  return { present: true, version: !res.error && res.status === 0 ? versionDe(bin, res.stdout) : null };
 }
 
 // Only `existsSync`: a session file is a secret, and its content is never read or printed.
@@ -73,7 +92,10 @@ export function rolesDoctor({ root, manifest, installedSkills = [], env = proces
   const auth = Object.fromEntries(CLIS.map((bin) => [bin, files[bin].some((f) => existsSync(f)) ? 'present' : 'missing']));
   for (const bin of CLIS) {
     if (!clis[bin].present) warnings.push(`CLI ${bin} not found on PATH (needed to run its role).`);
-    else if (auth[bin] === 'missing') warnings.push(`CLI ${bin}: no local session found; log in before running its role.`);
+    else {
+      if (clis[bin].version === null) warnings.push(`CLI ${bin}: --version output not recognized.`);
+      if (auth[bin] === 'missing') warnings.push(`CLI ${bin}: no local session found; log in before running its role.`);
+    }
   }
   const project = inspectContracts(join(root, '.rsc', 'roles'));
   if (!packageContracts.ok) problems.push('The rsc-sw package role contracts are missing or invalid; reinstall rsc-sw.');

@@ -4,7 +4,8 @@
 // Accepting a plan with roles copies the package contracts to `.rsc/roles/` (governed paths: backed up
 // by the onboarding transaction and digested in its receipt). Spec: roles/README.md (D6: per project).
 
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,9 +13,15 @@ export const ROLE_NAMES = Object.freeze(['orquesta', 'ejecuta', 'revisa']);
 export const ROLE_ASSISTANTS = Object.freeze(['gemini', 'antigravity', 'claude', 'codex']);
 export const ROLE_SKILLS = Object.freeze(['ejecutar', 'orquestar', 'revisar']);
 export const ROLES_PACKAGE_DIR = fileURLToPath(new URL('../../roles/', import.meta.url));
-// What the project gets under `.rsc/roles/`. `tareas/` and the writer lock are runtime state of
-// `rsc-sw roles` and are never governed. The `.gitignore` is the same `*` `rsc-sw roles nueva` writes.
-export const ROLES_GOVERNED_PATHS = Object.freeze(['.rsc/roles/.gitignore', '.rsc/roles/contratos/', '.rsc/roles/esquema-revisor.json']);
+// What the project gets under `.rsc/roles/`, file by file (never a directory listing). `tareas/` and
+// the writer lock are runtime state of `rsc-sw roles` and are never governed. The `.gitignore` is the
+// same `*` `rsc-sw roles nueva` writes.
+export const ROLES_GOVERNED_PATHS = Object.freeze([
+  '.rsc/roles/.gitignore',
+  '.rsc/roles/contratos/ejecutor.md',
+  '.rsc/roles/contratos/revisor.toml',
+  '.rsc/roles/esquema-revisor.json',
+]);
 const ROLES_IGNORE = '*\n';
 
 /**
@@ -48,13 +55,47 @@ export function parseRoles(value) {
 /** The flag value for a mapping, always in the order orquesta, ejecuta, revisa; `off` for none. */
 export const formatRoles = (mapping) => (mapping ? ROLE_NAMES.map((role) => `${mapping[role]}:${role}`).join(',') : 'off');
 
+/**
+ * Refuses any symlink (dangling too) on the way to a governed roles path, an ancestor that is not a
+ * directory and a target that is not a regular file. Walked with lstat from the real project root.
+ * Throws `RSC_ROOT_AMBIGUOUS: …`, like the other managed-path checks of the onboarding.
+ */
+export function assertRolesTargets(cwd) {
+  const root = realpathSync(cwd);
+  for (const rel of ROLES_GOVERNED_PATHS) {
+    const parts = rel.split('/');
+    let cursor = root;
+    for (let i = 0; i < parts.length; i++) {
+      cursor = join(cursor, parts[i]);
+      let stat;
+      try { stat = lstatSync(cursor); } catch (error) {
+        if (error.code === 'ENOENT') break;
+        throw error;
+      }
+      if (stat.isSymbolicLink()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path goes through a symlink: ${parts.slice(0, i + 1).join('/')}`);
+      const last = i === parts.length - 1;
+      if (!last && !stat.isDirectory()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path has a non-directory ancestor: ${parts.slice(0, i + 1).join('/')}`);
+      if (last && !stat.isFile()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path is not a regular file: ${rel}`);
+    }
+  }
+}
+
+// A temp file created exclusively next to the target, then renamed over it: never written through a link.
+function writeGoverned(path, data) {
+  const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  writeFileSync(tmp, data, { flag: 'wx' });
+  try { renameSync(tmp, path); } catch (error) {
+    rmSync(tmp, { force: true });
+    throw error;
+  }
+}
+
 /** Copies the package contracts and schema into `<cwd>/.rsc/roles/`. Called inside the transaction. */
 export function materializeRoles(cwd) {
-  const dir = join(cwd, '.rsc', 'roles');
-  mkdirSync(join(dir, 'contratos'), { recursive: true });
-  writeFileSync(join(dir, '.gitignore'), ROLES_IGNORE);
-  for (const name of readdirSync(join(ROLES_PACKAGE_DIR, 'contratos'))) {
-    copyFileSync(join(ROLES_PACKAGE_DIR, 'contratos', name), join(dir, 'contratos', name));
+  assertRolesTargets(cwd);
+  mkdirSync(join(cwd, '.rsc', 'roles', 'contratos'), { recursive: true });
+  for (const rel of ROLES_GOVERNED_PATHS) {
+    const inside = rel.slice('.rsc/roles/'.length);
+    writeGoverned(join(cwd, rel), inside === '.gitignore' ? ROLES_IGNORE : readFileSync(join(ROLES_PACKAGE_DIR, inside)));
   }
-  copyFileSync(join(ROLES_PACKAGE_DIR, 'esquema-revisor.json'), join(dir, 'esquema-revisor.json'));
 }

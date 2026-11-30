@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,12 +50,14 @@ function snapshot(dir) {
 // Synthetic PATH: fake agy/claude/codex that only print a version, plus git. Synthetic HOME.
 const SANDBOX = mkdtempSync(join(tmpdir(), 'roles doctor sandbox '));
 const GIT = posix ? execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim() : null;
-function toolDir(name, clis) {
+// The shape each real CLI prints for `--version`.
+const VERSION_OUT = { agy: '9.9.9', claude: '9.9.9 (Claude Code)', codex: 'codex-cli 9.9.9' };
+function toolDir(name, clis, salida = (bin) => `echo "${VERSION_OUT[bin]}"`) {
   const dir = join(SANDBOX, name);
   mkdirSync(dir, { recursive: true });
   if (GIT) symlinkSync(GIT, join(dir, 'git'));
   for (const bin of clis) {
-    writeFileSync(join(dir, bin), `#!/bin/sh\n[ "$1" = "--version" ] && echo "${bin} fake 9.9.9" && exit 0\necho "unexpected call" >&2\nexit 9\n`);
+    writeFileSync(join(dir, bin), `#!/bin/sh\nif [ "$1" = "--version" ]; then\n${salida(bin)}\nexit 0\nfi\necho "unexpected call" >&2\nexit 9\n`);
     chmodSync(join(dir, bin), 0o755);
   }
   return dir;
@@ -76,6 +79,7 @@ const WITH_CLIS = posix ? toolDir('with clis', ['agy', 'claude', 'codex']) : nul
 const NO_CLIS = posix ? toolDir('no clis', []) : null;
 const HOME_AUTH = home('home with auth', true);
 const HOME_EMPTY = home('home empty', false);
+const GOVERNED = ['.rsc/roles/.gitignore', '.rsc/roles/contratos/ejecutor.md', '.rsc/roles/contratos/revisor.toml', '.rsc/roles/esquema-revisor.json'];
 const doctorEnv = (path, homeDir) => ({ PATH: path, HOME: homeDir, USERPROFILE: homeDir, CODEX_HOME: '' });
 const doctorJson = (cwd, env) => {
   const r = run(cwd, ['doctor', '--target', 'claude', '--json'], env);
@@ -105,7 +109,7 @@ test('roles 2: without --accept-plan the plan shows capability/roles and the thr
   assert.match(r.stdout, /^RSC_ONBOARDING_PLAN$/m);
   assert.match(r.stdout, /^ {2}\+ capability\/roles — Three-role flow \(--roles gemini:orquesta,claude:ejecuta,codex:revisa\)/m);
   for (const id of ['orquestar', 'ejecutar', 'revisar']) assert.match(r.stdout, new RegExp(`^ {2}\\+ skill/${id} — Role skill`, 'm'));
-  for (const path of ['.rsc/roles/.gitignore', '.rsc/roles/contratos/', '.rsc/roles/esquema-revisor.json']) {
+  for (const path of GOVERNED) {
     assert.ok(r.stdout.split('\n').includes(`  ${path}`), `managed path ${path}`);
   }
   assert.match(r.stdout, /Accept exactly this plan: .* --roles gemini:orquesta,claude:ejecuta,codex:revisa --target claude --accept-plan [a-f0-9]{64}$/m);
@@ -160,7 +164,7 @@ test('roles 5: --accept-plan installs the role skills, records the roles, materi
   }
   assert.equal(readFileSync(join(cwd, '.rsc', 'roles', '.gitignore'), 'utf8'), '*\n');
   assert.deepEqual(verifyOnboarding(cwd, manifest.onboarding.plan, manifest.onboarding.acceptedPlanId), []);
-  assert.ok(Object.keys(manifest.onboarding.artifactDigests).includes('.rsc/roles/contratos/'));
+  for (const path of GOVERNED) assert.ok(Object.keys(manifest.onboarding.artifactDigests).includes(path), path);
   // The roles survive an install that rewrites the manifest (recordInManifest).
   const added = run(cwd, ['add', 'ftd', '--target', 'claude']);
   assert.equal(added.status, 0, added.stdout + added.stderr);
@@ -179,7 +183,7 @@ test('roles 6: doctor after onboarding is healthy and reports CLIs, auth and con
   assert.equal(roles.enabled, true);
   assert.deepEqual(roles.mapping, { orquesta: 'gemini', ejecuta: 'claude', revisa: 'codex' });
   for (const bin of ['agy', 'claude', 'codex']) {
-    assert.deepEqual(roles.clis[bin], { present: true, version: `${bin} fake 9.9.9` });
+    assert.deepEqual(roles.clis[bin], { present: true, version: '9.9.9' });
     assert.equal(roles.auth[bin], 'present');
   }
   assert.equal(roles.contracts.project.ok, true);
@@ -280,4 +284,74 @@ test('roles 11: reassess repeats --roles in the plan it proposes', () => {
   const tampered = run(cwd, ['reassess']);
   assert.equal(tampered.status, 0, tampered.stderr);
   assert.doesNotMatch(tampered.stdout, /--roles|pwned/);
+});
+
+test('roles 12: a symlink on any governed roles path is refused (RSC_ROOT_AMBIGUOUS) and nothing outside is written', () => {
+  if (process.platform === 'win32') return;
+  const outside = mkdtempSync(join(tmpdir(), 'roles outside '));
+  for (const rel of GOVERNED) {
+    for (const kind of ['file', 'dangling']) {
+      const cwd = fresh();
+      const link = join(cwd, rel);
+      mkdirSync(join(link, '..'), { recursive: true });
+      const victim = join(outside, `${kind}-${rel.replace(/[/.]/g, '_')}`);
+      if (kind === 'file') writeFileSync(victim, 'victim\n');
+      symlinkSync(victim, link);
+      const r = accept(cwd);
+      assert.notEqual(r.status, 0, `${rel} (${kind})`);
+      assert.match(r.stderr, /RSC_ROOT_AMBIGUOUS/, `${rel} (${kind}): ${r.stderr}`);
+      if (kind === 'file') assert.equal(readFileSync(victim, 'utf8'), 'victim\n', rel);
+      else assert.equal(existsSync(victim), false, rel);
+    }
+  }
+  const cwd = fresh();
+  const dir = join(outside, 'roles dir');
+  mkdirSync(dir);
+  mkdirSync(join(cwd, '.rsc'));
+  symlinkSync(dir, join(cwd, '.rsc', 'roles'));
+  const r = accept(cwd);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /RSC_ROOT_AMBIGUOUS/);
+  assert.deepEqual(readdirSync(dir), []);
+  // A clean project gets exactly the governed contracts, nothing listed from the package directory.
+  const ok = fresh();
+  assert.equal(accept(ok).status, 0);
+  assert.deepEqual(readdirSync(join(ok, '.rsc', 'roles', 'contratos')).sort(), ['ejecutor.md', 'revisor.toml']);
+});
+
+test('roles 13: doctor publishes only the numeric version, never other --version output', () => {
+  if (process.platform === 'win32') return;
+  const marker = `MARCADOR-${randomBytes(6).toString('hex')}`;
+  const notice = `aviso ${marker}: actualiza desde 1.2.3`;
+  const dir = toolDir('marker clis', ['agy', 'claude', 'codex'], (bin) => ({
+    agy: `echo "${notice}"\necho "agy 9.9.9-${marker}"\necho "${marker}" >&2`,
+    claude: `echo "${notice}"\necho "${marker}" >&2`,
+    codex: `echo "${VERSION_OUT.codex}"`,
+  })[bin]);
+  const cwd = fresh();
+  assert.equal(accept(cwd).status, 0);
+  const env = doctorEnv(dir, HOME_AUTH);
+  const json = run(cwd, ['doctor', '--target', 'claude', '--json'], env);
+  const report = JSON.parse(json.stdout);
+  assert.deepEqual(report.roles.clis.agy, { present: true, version: '9.9.9' });
+  assert.deepEqual(report.roles.clis.claude, { present: true, version: null });
+  assert.deepEqual(report.roles.clis.codex, { present: true, version: '9.9.9' });
+  assert.ok(report.roles.warnings.includes('CLI claude: --version output not recognized.'), JSON.stringify(report.roles.warnings));
+  const text = run(cwd, ['doctor', '--target', 'claude'], env);
+  for (const out of [json.stdout, json.stderr, text.stdout, text.stderr]) assert.equal(out.includes(marker), false);
+});
+
+test('gates-doctor: versionDe keeps only the numeric triple of a recognised --version line', async () => {
+  const { versionDe } = await import('../scripts/lib/roles-doctor.js');
+  assert.equal(versionDe('agy', 'aviso MARCADOR: actualiza desde 1.2.3\nagy 9.9.9\n'), '9.9.9');
+  assert.equal(versionDe('agy', 'aviso MARCADOR: actualiza desde 1.2.3\n'), null);
+  assert.equal(versionDe('agy', 'agy fake 9.9.9'), null);
+  assert.equal(versionDe('claude', '2.0.14 (Claude Code)'), '2.0.14');
+  assert.equal(versionDe('codex', 'codex-cli 0.46.0'), '0.46.0');
+  assert.equal(versionDe('agy', 'agy 9.9.9-MARCADOR'), '9.9.9');
+  assert.equal(versionDe('agy', '9.9.9-MARCADOR'), '9.9.9');
+  assert.equal(versionDe('codex', 'codex-cli 0.46.0-alpha.3'), '0.46.0');
+  assert.equal(versionDe('agy', 'agy 9.9.9-'), null);
+  assert.equal(versionDe('agy', 'agy 9.9.9-MARCADOR_123'), null, 'an underscore is outside the accepted suffix');
+  assert.equal(versionDe('agy', ''), null);
 });

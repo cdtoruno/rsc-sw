@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { firmar, sha256 } from './roles-gates.js';
+import { firmar, ramaAsignada, sha256 } from './roles-gates.js';
 
 const EXCLUDE_ROLES = ':(exclude).rsc/roles';
 const BUF = 256 * 1024 * 1024;
@@ -16,7 +16,10 @@ export function git(root, args, { input } = {}) {
   const r = spawnSync('git', ['-C', root, '-c', 'core.quotePath=false', ...args], {
     encoding: 'utf8', maxBuffer: BUF, windowsHide: true, input,
   });
-  return { ok: r.status === 0, out: r.stdout || '', err: r.stderr || '', code: r.status };
+  return {
+    ok: !r.error && r.status === 0, out: r.stdout || '', err: r.stderr || '', code: r.status,
+    signal: r.signal ?? null, error: r.error ? (r.error.code || 'ERROR') : null,
+  };
 }
 
 export const headDe = (root) => {
@@ -24,10 +27,16 @@ export const headDe = (root) => {
   return r.ok ? r.out.trim() : null;
 };
 
-export const ramaDe = (root) => {
-  const r = git(root, ['symbolic-ref', '--short', '-q', 'HEAD']);
-  return r.ok ? r.out.trim() : null;
-};
+// → { estado: 'rama', nombre } | { estado: 'detached', nombre: null } | { estado: 'error' }.
+// `symbolic-ref --quiet` exits 1, silently, only on a detached HEAD; anything else is an error, never
+// a detached HEAD.
+export function estadoRama(root) {
+  const s = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  if (s.ok) { const nombre = s.out.trim(); return nombre ? { estado: 'rama', nombre } : { estado: 'error' }; }
+  if (s.error || s.signal || s.code !== 1) return { estado: 'error' };
+  const h = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+  return h.ok ? { estado: 'detached', nombre: null } : { estado: 'error' };
+}
 
 // Tracked and untracked changes outside .rsc/roles (one name per entry).
 export function cambiosArbol(root) {
@@ -44,17 +53,25 @@ export function cambiosArbol(root) {
   return out;
 }
 
-// What the reviewer or a read-only planner must not change: HEAD, the status list and the full
-// tracked diff (content, not just names). Untracked files that already existed are seen only by name.
+// What the reviewer or a read-only planner must not change: HEAD, the branch, the status list and the
+// full tracked diff (content, not just names). Untracked files that already existed are seen only by
+// name. `ok` is false when any of those reads failed: such a photo proves nothing.
 export function fotoArbol(root) {
+  const er = estadoRama(root);
+  const head = headDe(root);
   const status = git(root, ['status', '--porcelain=v1', '-z', '-uall', '--', '.', EXCLUDE_ROLES]);
   const diff = git(root, ['diff', '--binary', 'HEAD', '--', '.', EXCLUDE_ROLES]);
-  return { head: headDe(root), status: sha256(status.out), diff: sha256(diff.out), ok: status.ok && diff.ok };
+  return {
+    head, rama: er.estado === 'rama' ? er.nombre : null, status: sha256(status.out), diff: sha256(diff.out),
+    ok: status.ok && diff.ok && Boolean(head) && er.estado !== 'error',
+  };
 }
 
-export const mismaFoto = (a, b) => a.ok && b.ok && a.head === b.head && a.status === b.status && a.diff === b.diff;
+export const mismaFoto = (a, b) => a.ok && b.ok && a.head === b.head && a.rama === b.rama && a.status === b.status && a.diff === b.diff;
 
-// Added lines of a unified diff, with their path and line number in the new file.
+// Added lines of a unified diff, with their path and line number in the new file. The patch must use
+// the a/ b/ prefixes the callers force; any other `+++` header throws RSC_ROLES_PATCH_FORMAT instead
+// of silently skipping the file.
 export function lineasAnadidas(diff) {
   const out = [];
   let cur = null;
@@ -67,6 +84,7 @@ export function lineasAnadidas(diff) {
         const q = /^\+\+\+ "b\/((?:[^"\\]|\\.)*)"$/.exec(line);
         const m = q ? [null, q[1].replace(/\\([tn"\\])/g, (_, c) => ({ t: '\t', n: '\n', '"': '"', '\\': '\\' })[c])]
           : /^\+\+\+ b\/(.+?)\t?$/.exec(line);
+        if (!m && line !== '+++ /dev/null') throw Object.assign(new Error('cabecera +++ no reconocida en el parche'), { code: 'RSC_ROLES_PATCH_FORMAT' });
         cur = m ? m[1] : null;
       }
       if (!line.startsWith('@@')) continue;
@@ -153,8 +171,11 @@ function correrPruebas(root, { testCmd, skipTests }, avisos, bloqueantes) {
   }
   let r;
   let comando;
+  let comandoSha = null;
   if (typeof testCmd === 'string' && testCmd.trim()) {
-    comando = testCmd;
+    // Stored and shown only as `custom` plus a hash prefix: the command line may carry anything.
+    comando = 'custom';
+    comandoSha = sha256(testCmd).slice(0, 12);
     // An explicit command from the Orchestrator, run as written (shell), never built from repo data.
     r = spawnSync(testCmd, { cwd: root, shell: true, encoding: 'utf8', maxBuffer: BUF, windowsHide: true });
   } else if (npmTestDeclarado(root)) {
@@ -168,9 +189,9 @@ function correrPruebas(root, { testCmd, skipTests }, avisos, bloqueantes) {
   }
   const conteo = contarPruebas(`${r.stdout || ''}\n${r.stderr || ''}`);
   const codigo = r.status;
-  const res = { ejecutadas: true, comando, codigo, ...(conteo || { formato: null, total: null, pasadas: null, fallidas: null, omitidas: null }) };
+  const res = { ejecutadas: true, comando, ...(comandoSha ? { comando_sha256: comandoSha } : {}), codigo, ...(conteo || { formato: null, total: null, pasadas: null, fallidas: null, omitidas: null }) };
   if (r.error || codigo !== 0) {
-    bloqueantes.push({ regla: 'PRUEBAS_FALLIDAS', mensaje: r.error ? `no se pudo ejecutar: ${r.error.code || r.error.message}` : `salida ${codigo}${conteo ? `, ${conteo.fallidas} fallidas` : ''}` });
+    bloqueantes.push({ regla: 'PRUEBAS_FALLIDAS', mensaje: r.error ? `no se pudo ejecutar: ${r.error.code || 'ERROR'}` : `salida ${codigo}${conteo ? `, ${conteo.fallidas} fallidas` : ''}` });
   } else if (conteo && conteo.total - conteo.omitidas <= 0) {
     bloqueantes.push({ regla: 'PRUEBAS_VACIAS', mensaje: '0 pruebas ejecutadas' });
   } else if (!conteo) {
@@ -213,6 +234,30 @@ function sintaxis(root, archivos, avisos) {
   return out;
 }
 
+// Messages of `git diff --check` (ws.c whitespace_error_string, diff.c checkdiff_consume and
+// builtin_checkdiff). A diagnostic is recognised by its END, never by its first character: a file may
+// be called `-x.js`, `+x.js` or ` x.js`. After each whitespace diagnostic git prints the added line
+// (`+…`), which is skipped; the conflict marker and `new blank line at EOF` have none.
+const WS = '(?:trailing whitespace|new blank line at EOF|space before tab in indent|indent with spaces|tab in indent)';
+const DIAG = new RegExp(`^.+:\\d+: (?:leftover conflict marker|${WS}(?:, ${WS})*\\.)$`);
+const SIN_CONTENIDO = /: (?:leftover conflict marker|new blank line at EOF\.)$/;
+export function diagnosticosCheck(out) {
+  const res = [];
+  let saltar = false;
+  for (const l of String(out).split('\n')) {
+    if (saltar) { saltar = false; continue; }
+    if (!DIAG.test(l)) continue;
+    res.push(l);
+    saltar = !SIN_CONTENIDO.test(l);
+  }
+  return res;
+}
+
+// The patch format is fixed whatever the user's config says (diff.noprefix, mnemonicPrefix, textconv).
+const PARCHE = ['-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false'];
+const PREFIJOS = ['--src-prefix=a/', '--dst-prefix=b/', '--no-textconv'];
+const fallaGit = (op) => ({ error: 'RSC_ROLES_GIT', mensaje: `git ${op} falló` });
+
 function unicos(lista) {
   const seen = new Set();
   return lista.filter((b) => { const k = JSON.stringify(b); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -233,30 +278,49 @@ export function precheck(root, estado, { ronda, testCmd, skipTests } = {}) {
   if (sucios === null) return { error: 'RSC_ROLES_GIT', mensaje: 'git status falló' };
   if (sucios.length) bloqueantes.push({ regla: 'ARBOL_SUCIO', mensaje: `${sucios.length} cambio(s) sin commit`, archivos: sucios.slice(0, 20) });
 
-  const rama = ramaDe(root);
-  if (estado.rama && rama !== estado.rama) bloqueantes.push({ regla: 'RAMA', mensaje: `rama actual ${rama || '(detached)'}, asignada ${estado.rama}` });
+  const er = estadoRama(root);
+  if (er.estado === 'error') return { error: 'RSC_ROLES_GIT', mensaje: 'no se pudo leer la rama activa' };
+  const rama = er.estado === 'rama' ? er.nombre : null;
+  const asignada = ramaAsignada(estado);
+  if (!asignada.ok) bloqueantes.push({ regla: 'RAMA', mensaje: 'rama asignada sin confirmar (rama null sin HEAD separado confirmado); crea la tarea de nuevo' });
+  else if (rama !== asignada.nombre) bloqueantes.push({ regla: 'RAMA', mensaje: `rama actual ${rama || '(detached)'}, asignada ${asignada.nombre ?? '(detached)'}` });
 
   const nombres = git(root, ['diff', '--name-only', '-z', '--no-renames', mb, 'HEAD']);
-  if (!nombres.ok) return { error: 'RSC_ROLES_GIT', mensaje: 'git diff falló' };
+  if (!nombres.ok) return fallaGit('diff --name-only');
   const archivos = nombres.out.split('\0').filter(Boolean);
   if (!archivos.length) bloqueantes.push({ regla: 'DIFF_VACIO', mensaje: 'no hay cambios entre la base y HEAD' });
 
   const check = git(root, ['diff', '--check', '--no-color', mb, 'HEAD']);
   if (!check.ok) {
-    const lineas = check.out.split('\n').filter((l) => /^[^+\-\s].*?:\d+: /.test(l)).slice(0, 50);
-    bloqueantes.push({ regla: 'DIFF_CHECK', mensaje: `${lineas.length} problema(s) de espacios o marcadores`, ubicaciones: lineas });
+    // Git exits 2 when it found problems; anything else (or 2 with nothing recognised) is a failure.
+    const diags = diagnosticosCheck(check.out);
+    if (check.error || check.signal || check.code !== 2 || !diags.length) return fallaGit('diff --check');
+    bloqueantes.push({ regla: 'DIFF_CHECK', mensaje: `${diags.length} problema(s) de espacios o marcadores`, ubicaciones: diags.slice(0, 50) });
   }
 
-  const existentes = git(root, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', mb, 'HEAD']).out.split('\0').filter(Boolean);
+  const filtro = git(root, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', mb, 'HEAD']);
+  if (!filtro.ok) return fallaGit('diff --diff-filter=d');
+  const existentes = filtro.out.split('\0').filter(Boolean);
   bloqueantes.push(...sintaxis(root, existentes, avisos));
 
-  const diff = git(root, ['diff', '-U0', '--no-color', '--no-renames', '--no-ext-diff', mb, 'HEAD']);
-  const anadidas = lineasAnadidas(diff.out);
-  const secretos = buscarSecretos(anadidas);
-  const commits = git(root, ['rev-list', '--reverse', `${mb}..HEAD`]).out.split('\n').filter(Boolean);
-  for (const c of commits) {
-    const show = git(root, ['show', '-m', '-U0', '--no-color', '--no-renames', '--no-ext-diff', '--format=', c]);
-    secretos.push(...buscarSecretos(lineasAnadidas(show.out), c.slice(0, 10)));
+  const diff = git(root, [...PARCHE, 'diff', '-U0', '--no-color', '--no-renames', '--no-ext-diff', ...PREFIJOS, mb, 'HEAD']);
+  if (!diff.ok) return fallaGit('diff -U0');
+  const lista = git(root, ['rev-list', '--reverse', `${mb}..HEAD`]);
+  if (!lista.ok) return fallaGit('rev-list');
+  const commits = lista.out.split('\n').filter(Boolean);
+  let anadidas;
+  let secretos;
+  try {
+    anadidas = lineasAnadidas(diff.out);
+    secretos = buscarSecretos(anadidas);
+    for (const c of commits) {
+      const show = git(root, [...PARCHE, 'show', '-m', '-U0', '--no-color', '--no-renames', '--no-ext-diff', ...PREFIJOS, '--format=', c]);
+      if (!show.ok) return fallaGit('show');
+      secretos.push(...buscarSecretos(lineasAnadidas(show.out), c.slice(0, 10)));
+    }
+  } catch (e) {
+    if (e.code === 'RSC_ROLES_PATCH_FORMAT') return { error: 'RSC_ROLES_GIT', mensaje: 'git devolvió un parche con un formato no reconocido' };
+    throw e;
   }
   bloqueantes.push(...unicos(secretos));
   bloqueantes.push(...skipsAnadidos(anadidas));

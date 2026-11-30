@@ -6,9 +6,9 @@
 // Spec: roles/README.md.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import TOML from '@iarna/toml';
@@ -65,14 +65,39 @@ function leerArgs(args) {
 const rolesDir = (root) => join(root, '.rsc', 'roles');
 const tareaDir = (root, id) => join(rolesDir(root), 'tareas', id);
 const leerJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
-const escribirJson = (p, v) => writeFileSync(p, `${JSON.stringify(v, null, 2)}\n`);
+
+// Every task path stays inside the repository with no symlink on the way: `.rsc/roles`, a task
+// directory or a task file pointing elsewhere (dangling or not) is refused, never followed.
+// Throws RSC_ROLES_PATH_ESCAPE; returns `destino`. (lstat-then-use leaves a TOCTOU window: declared.)
+function contenido(root, destino) {
+  const escape = (que) => Object.assign(new Error(`${que}: .rsc/roles no sigue enlaces simbólicos ni sale del repositorio`), { code: 'RSC_ROLES_PATH_ESCAPE' });
+  const rel = relative(root, destino);
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw escape(destino);
+  let cur = root;
+  for (const parte of rel.split(sep)) {
+    cur = join(cur, parte);
+    let st;
+    try { st = lstatSync(cur); } catch (e) {
+      if (e.code === 'ENOENT') return destino;
+      throw e;
+    }
+    if (st.isSymbolicLink()) throw escape(relative(root, cur));
+  }
+  return destino;
+}
+const escribir = (root, p, data) => writeFileSync(contenido(root, p), data);
+const escribirJson = (root, p, v) => escribir(root, p, `${JSON.stringify(v, null, 2)}\n`);
+// What the reviewer is told about the tests: never the command line, which may carry anything.
+const etiquetaPruebas = (pr) => (pr?.comando === 'npm test' ? 'npm test'
+  : `custom${/^[0-9a-f]{12}$/.test(String(pr?.comando_sha256 ?? '')) ? ` (sha256 ${pr.comando_sha256})` : ''}`);
 const archivoRonda = (base, modo, n, ext) => `${base}-${modo === 'plan' ? 'plan-' : ''}r${n}.${ext}`;
 
 function cargar(root, id) {
   if (!G.validarId(id)) return { code: fallo('RSC_ROLES_BAD_ID', `id de tarea inválido: ${JSON.stringify(id ?? '')} (usa [a-z0-9][a-z0-9._-]*)`) };
-  const dir = tareaDir(root, id);
+  const dir = contenido(root, tareaDir(root, id));
   let estado;
-  try { estado = leerJson(join(dir, 'estado.json')); } catch {
+  try { estado = leerJson(contenido(root, join(dir, 'estado.json'))); } catch (e) {
+    if (e.code === 'RSC_ROLES_PATH_ESCAPE') throw e;
     return { code: fallo('RSC_ROLES_NO_TASK', `no existe la tarea ${id} (rsc-sw roles nueva ${id})`) };
   }
   estado.rondas ||= { plan: {}, codigo: {} };
@@ -142,38 +167,59 @@ function lanzarEjecutor(root, { tools, modelo, esfuerzo, input }) {
 }
 
 function conLock(root, info, fn) {
-  const lock = G.adquirirLock(join(rolesDir(root), '.writer.lock'), info);
+  const lock = G.adquirirLock(contenido(root, join(rolesDir(root), '.writer.lock')), info);
   if (!lock.ok) {
     const o = lock.owner || {};
-    return fallo('RSC_ROLES_WRITER_BUSY', `otro escritor tiene el lock (pid ${o.pid ?? '?'}, tarea ${o.tarea ?? '?'}, ronda ${o.ronda ?? '?'}, desde ${o.desde ?? '?'})`);
+    const notas = [
+      ...(lock.recuperando ? ['recuperación en curso o interrumpida: si no hay ningún proceso `rsc-sw roles` activo, borra .rsc/roles/.writer.lock.recover'] : []),
+      ...(lock.owner ? [] : ['lock ilegible o propietario no verificable: si no hay ningún proceso activo, borra .rsc/roles/.writer.lock']),
+    ];
+    return fallo('RSC_ROLES_WRITER_BUSY', `otro escritor tiene el lock (pid ${o.pid ?? '?'}, tarea ${o.tarea ?? '?'}, ronda ${o.ronda ?? '?'}, desde ${o.desde ?? '?'})${notas.map((x) => `; ${x}`).join('')}`);
   }
   try { return fn(); } finally { lock.release(); }
 }
 
-async function calcularRiesgo(root, base, rutas) {
+// First thing under the lock: the active branch must be the assigned one. A git error is never read
+// as a detached HEAD, and a task that stored `rama: null` without a confirmed detached HEAD is refused.
+function compuertaRama(root, estado) {
+  const r = P.estadoRama(root);
+  if (r.estado === 'error') return fallo('RSC_ROLES_GIT', 'no se pudo leer la rama activa (git symbolic-ref/rev-parse); el modelo no se llama');
+  const asignada = G.ramaAsignada(estado);
+  if (!asignada.ok) return fallo('RSC_ROLES_BRANCH', 'rama asignada sin confirmar: la tarea guarda rama null sin HEAD separado confirmado (versión anterior o error de git); crea la tarea de nuevo');
+  const activa = r.estado === 'rama' ? r.nombre : null;
+  if (activa !== asignada.nombre) return fallo('RSC_ROLES_BRANCH', `rama activa ${activa ?? '(detached)'}, asignada ${asignada.nombre ?? '(detached)'}`);
+  return 0;
+}
+
+// The same source as `rsc-sw risk` (rsc.js, case 'risk'): the versioned policy of the trunk, merged
+// with the local config, paths resolved from the caller's directory, and the change details.
+async function calcularRiesgo(root, base, rutas, cwd) {
   try {
     const K = await import('./risk.js');
     const S = await import('../../targets/sello.mjs');
-    const cfg = S.readEffectiveConfig(root);
+    const workspace = S.policyRoot(root);
+    const local = S.readEffectiveConfig(workspace);
+    const policy = S.readPolicy(root, { workspace, localConfig: local });
+    const cfg = S.mergePolicyConfig(local, policy);
     let paths;
-    let texts;
+    let from = null;
     if (rutas.length) {
-      paths = rutas;
-      texts = S.changeText(root, null, paths);
+      paths = rutas.map((p) => relative(root, resolve(cwd, p)).split('\\').join('/'));
     } else {
       const c = K.changedPaths(root, base, cfg);
       if (!c.ok) throw new Error(c.message);
       paths = c.paths;
-      texts = S.changeText(root, c.from, paths);
+      from = c.from;
     }
-    const a = K.assess(paths, cfg, texts);
-    return { riesgo: a.tier >= 2 ? 'alto' : 'normal', fuente: `rsc-sw risk: nivel ${a.tier} (${rutas.length ? 'rutas previstas' : 'diff desde la base'})` };
+    const texts = S.changeText(root, from, paths);
+    const a = K.assess(paths, cfg, texts, S.changeDetails(root, from, paths));
+    return { riesgo: a.tier >= 2 ? 'alto' : 'normal', fuente: `rsc-sw risk: nivel ${a.tier} (${rutas.length ? 'rutas previstas' : 'diff desde la base'} · política ${policy.source})` };
   } catch (e) {
     return { riesgo: 'alto', fuente: `rsc-sw risk falló (${String(e.message || e).split('\n')[0]}); se elige alto` };
   }
 }
 
-async function nueva(root, pos, fl) {
+async function nueva(root, pos, fl, { cwd = root } = {}) {
   const id = pos[0];
   if (!G.validarId(id)) return fallo('RSC_ROLES_BAD_ID', `id de tarea inválido: ${JSON.stringify(id ?? '')} (usa [a-z0-9][a-z0-9._-]*)`);
   if (fl.riesgo !== undefined && !['normal', 'alto'].includes(fl.riesgo)) return fallo('RSC_ROLES_USAGE', '--riesgo debe ser normal o alto');
@@ -182,23 +228,28 @@ async function nueva(root, pos, fl) {
   const b = P.git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
   if (!b.ok) return fallo('RSC_ROLES_BAD_BASE', `no existe el commit ${ref}`);
   const base = b.out.trim();
-  const dir = tareaDir(root, id);
-  mkdirSync(join(rolesDir(root), 'tareas'), { recursive: true });
+  // A git error is never recorded as a detached HEAD: no task is created.
+  const er = P.estadoRama(root);
+  if (er.estado === 'error') return fallo('RSC_ROLES_GIT', 'no se pudo leer la rama activa (git symbolic-ref/rev-parse); la tarea no se crea');
+  const dir = contenido(root, tareaDir(root, id));
+  mkdirSync(contenido(root, join(rolesDir(root), 'tareas')), { recursive: true });
   // `*` makes .rsc/roles ignore itself: task files never dirty the project tree.
-  const gi = join(rolesDir(root), '.gitignore');
-  if (!existsSync(gi)) writeFileSync(gi, '*\n');
+  const gi = contenido(root, join(rolesDir(root), '.gitignore'));
+  if (!existsSync(gi)) escribir(root, gi, '*\n');
   try { mkdirSync(dir); } catch (e) {
     if (e.code === 'EEXIST') return fallo('RSC_ROLES_EXISTS', `la tarea ${id} ya existe`);
     throw e;
   }
   const rutas = typeof fl.rutas === 'string' ? fl.rutas.split(',').map((s) => s.trim()).filter(Boolean) : [];
-  const r = fl.riesgo ? { riesgo: fl.riesgo, fuente: '--riesgo' } : await calcularRiesgo(root, base, rutas);
+  const r = fl.riesgo ? { riesgo: fl.riesgo, fuente: '--riesgo' } : await calcularRiesgo(root, base, rutas, cwd);
   const objetivo = typeof fl.objetivo === 'string' ? fl.objetivo : '';
   const estado = {
     version: 1,
     id,
     objetivo,
-    rama: P.ramaDe(root),
+    rama: er.estado === 'rama' ? er.nombre : null,
+    // 'rama' | 'detached', as git confirmed it: what makes `rama: null` a real detached HEAD.
+    ramaEstado: er.estado,
     base,
     riesgo: r.riesgo,
     riesgoFuente: r.fuente,
@@ -207,7 +258,7 @@ async function nueva(root, pos, fl) {
     planAprobado: null,
     creada: new Date().toISOString(),
   };
-  writeFileSync(join(dir, 'plan.md'), [
+  escribir(root, join(dir, 'plan.md'), [
     `# Tarea ${id}`,
     '',
     `- **Objetivo:** ${objetivo || '(completar)'}`,
@@ -225,7 +276,7 @@ async function nueva(root, pos, fl) {
     '- Sin push, PR, merge ni publicación sin autorización explícita.',
     '',
   ].join('\n'));
-  escribirJson(join(dir, 'estado.json'), estado);
+  escribirJson(root, join(dir, 'estado.json'), estado);
   decir(`RSC_ROLES_TASK ${id} · riesgo ${r.riesgo} (${r.fuente}) · rama ${estado.rama || '(detached)'} · base ${base.slice(0, 12)}`);
   decir(`  ${dir}`);
   return 0;
@@ -256,22 +307,26 @@ function plan(root, pos, fl) {
   const encargoPlan = join(dir, `encargo-plan-r${n}.md`);
   const encargo = readFileSync(existsSync(encargoPlan) ? encargoPlan : join(dir, 'plan.md'), 'utf8');
   return conLock(root, { tarea: estado.id, ronda: n, fase: 'plan' }, () => {
+    const rc = compuertaRama(root, estado);
+    if (rc) return rc;
     const antes = P.fotoArbol(root);
+    if (!antes.ok) return fallo('RSC_ROLES_GIT', 'no se pudo leer HEAD, la rama o el árbol antes de la fase de plan; el modelo no se llama');
     const input = `# rsc-sw roles · tarea ${estado.id} · FASE DE PLAN (solo lectura) · ronda ${n}/${G.MAX_ROUNDS} · riesgo ${estado.riesgo}\n\n---\n\n${encargo}`;
     const res = lanzarEjecutor(root, { tools: 'Read,Grep,Glob', ...p, input });
     if (typeof res.error === 'string') return fallo('RSC_ROLES_USAGE', res.error);
     const despues = P.fotoArbol(root);
-    if (!P.mismaFoto(antes, despues)) return fallo('RSC_ROLES_PLAN_MUTATED', 'el árbol o HEAD cambió durante la fase de plan (debe ser solo lectura); plan descartado');
+    if (!despues.ok) return fallo('RSC_ROLES_GIT', 'no se pudo leer HEAD, la rama o el árbol después de la fase de plan; plan descartado');
+    if (!P.mismaFoto(antes, despues)) return fallo('RSC_ROLES_PLAN_MUTATED', 'el árbol, la rama o HEAD cambió durante la fase de plan (debe ser solo lectura); plan descartado');
     if (res.error || res.status !== 0) return fallo('RSC_ROLES_EXECUTOR_FAILED', `el Ejecutor terminó con ${res.error ? res.error.code || res.error.message : `salida ${res.status}`}`);
     const texto = res.stdout || '';
     if (!texto.trim()) return fallo('RSC_ROLES_EXECUTOR_FAILED', 'el Ejecutor no devolvió ningún plan');
     const archivo = `plan-r${n}.md`;
-    writeFileSync(join(dir, archivo), texto);
+    escribir(root, join(dir, archivo), texto);
     const sha = G.sha256(texto);
     estado.rondas.plan[n] = { plan_sha256: sha, generado: new Date().toISOString() };
     // A new plan replaces the approved one: it has to be reviewed again.
     estado.planAprobado = null;
-    escribirJson(join(dir, 'estado.json'), estado);
+    escribirJson(root, join(dir, 'estado.json'), estado);
     decir(`RSC_ROLES_PLAN ${archivo} sha256 ${sha}`);
     return 0;
   });
@@ -316,6 +371,8 @@ function ejecutar(root, pos, fl) {
   if (!p) return fallo('RSC_ROLES_USAGE', '--modelo o --esfuerzo inválidos');
   const encargo = readFileSync(encargoF, 'utf8');
   return conLock(root, { tarea: estado.id, ronda: n, fase: 'ejecutar' }, () => {
+    const rc = compuertaRama(root, estado);
+    if (rc) return rc;
     const cabecera = [
       `# rsc-sw roles · tarea ${estado.id} · ronda ${n}/${G.MAX_ROUNDS} · riesgo ${estado.riesgo}`,
       `Rama asignada: ${estado.rama || '(detached)'} · Base: ${estado.base}`,
@@ -328,12 +385,12 @@ function ejecutar(root, pos, fl) {
     const headAntes = P.headDe(root);
     const res = lanzarEjecutor(root, { tools: 'Read,Write,Edit,Bash,Grep,Glob', ...p, input: `${cabecera}\n\n---\n\n${encargo}` });
     if (typeof res.error === 'string') return fallo('RSC_ROLES_USAGE', res.error);
-    writeFileSync(join(dir, `entrega-r${n}.md`), res.stdout || '');
+    escribir(root, join(dir, `entrega-r${n}.md`), res.stdout || '');
     const ejecucion = { ronda: n, head_antes: headAntes, head: P.headDe(root), codigo: res.status, inicio, fin: new Date().toISOString() };
-    escribirJson(join(dir, `ejecucion-r${n}.json`), ejecucion);
+    escribirJson(root, join(dir, `ejecucion-r${n}.json`), ejecucion);
     estado.rondaCodigo = Math.max(estado.rondaCodigo || 0, n);
     estado.rondas.codigo[n] = { ...(estado.rondas.codigo[n] || {}), ejecutada: true };
-    escribirJson(join(dir, 'estado.json'), estado);
+    escribirJson(root, join(dir, 'estado.json'), estado);
     if (res.error || res.status !== 0) return fallo('RSC_ROLES_EXECUTOR_FAILED', `el Ejecutor terminó con ${res.error ? res.error.code || res.error.message : `salida ${res.status}`}`);
     decir(`RSC_ROLES_EXECUTED ronda ${n} · HEAD ${ejecucion.head_antes?.slice(0, 12)} → ${ejecucion.head?.slice(0, 12)} · entrega-r${n}.md`);
     return 0;
@@ -348,14 +405,22 @@ function precheckCmd(root, pos, fl) {
   if (r.code) return r.code;
   const n = r.n;
   if (estado.rondas.codigo[n]?.revisada) return fallo('RSC_ROLES_ROUND_DONE', `la ronda ${n} ya fue revisada; su precheck sellado no se reescribe`);
-  const res = P.precheck(root, estado, { ronda: n, testCmd: fl['test-cmd'], skipTests: !!fl['skip-tests'] });
-  if (res.error) return fallo(res.error, res.mensaje);
+  const preF = join(dir, `precheck-r${n}.json`);
+  // An open round (sealed ones were refused above): a precheck that does not finish leaves no
+  // earlier green report alive for `revisar`.
+  const invalidar = () => { contenido(root, preF); rmSync(preF, { force: true }); };
+  let res;
+  try { res = P.precheck(root, estado, { ronda: n, testCmd: fl['test-cmd'], skipTests: !!fl['skip-tests'] }); } catch (e) {
+    invalidar();
+    throw e;
+  }
+  if (res.error) { invalidar(); return fallo(res.error, `${res.mensaje}; precheck-r${n}.json anterior invalidado`); }
   const inf = res.informe;
-  escribirJson(join(dir, `precheck-r${n}.json`), inf);
+  escribirJson(root, preF, inf);
   for (const b of inf.bloqueantes) decir(`  BLOQUEA ${b.regla}${b.tipo ? ` (${b.tipo})` : ''}${b.ubicacion ? ` ${b.ubicacion}` : ''}${b.commit ? ` commit ${b.commit}` : ''}${b.mensaje ? `: ${b.mensaje}` : ''}`);
   for (const a of inf.avisos) decir(`  aviso ${a.regla}: ${a.mensaje}`);
   const pr = inf.pruebas;
-  if (pr.ejecutadas) decir(`  pruebas: ${pr.comando} → salida ${pr.codigo} · total ${pr.total ?? '?'} · pasadas ${pr.pasadas ?? '?'} · fallidas ${pr.fallidas ?? '?'} · omitidas ${pr.omitidas ?? '?'}`);
+  if (pr.ejecutadas) decir(`  pruebas: ${etiquetaPruebas(pr)} → salida ${pr.codigo} · total ${pr.total ?? '?'} · pasadas ${pr.pasadas ?? '?'} · fallidas ${pr.fallidas ?? '?'} · omitidas ${pr.omitidas ?? '?'}`);
   decir(`RSC_ROLES_PRECHECK ronda ${n} · ${inf.listo_para_revisor ? 'listo para el revisor' : `${inf.bloqueantes.length} bloqueante(s)`} · precheck-r${n}.json`);
   return inf.listo_para_revisor ? 0 : 1;
 }
@@ -406,6 +471,7 @@ function revisar(root, pos, fl) {
   let planF = null;
   let planSha = null;
   let planTexto;
+  let archivosTocados = [];
   if (modo === 'codigo') {
     const preF = join(dir, `precheck-r${n}.json`);
     let pre = null;
@@ -416,10 +482,15 @@ function revisar(root, pos, fl) {
     if (pre.head !== head) return fallo('RSC_ROLES_PRECHECK_REQUIRED', `HEAD cambió desde el precheck (${String(pre.head).slice(0, 12)} → ${head.slice(0, 12)}); repite el precheck`);
     const sucios = P.cambiosArbol(root);
     if (!sucios || sucios.length) return fallo('RSC_ROLES_PRECHECK_REQUIRED', 'el árbol tiene cambios sin commit desde el precheck');
+    // Read before the reviewer runs: a failed read is an operational error, never an empty list.
+    const desde = rondas[n - 1]?.head || estado.base;
+    const tocados = P.git(root, ['diff', '--name-only', '-z', '--no-renames', desde, head]);
+    if (!tocados.ok) return fallo('RSC_ROLES_GIT', 'git diff --name-only falló; el Revisor no se llama');
+    archivosTocados = tocados.out.split('\0').filter(Boolean);
     hechos.push(
       `- Precheck ronda ${n}: listo para revisor · merge-base ${pre.merge_base} · ${pre.commits} commit(s)`,
       `- Archivos cambiados: ${(pre.archivos_cambiados || []).join(', ') || '(ninguno)'}`,
-      `- Pruebas: ${pre.pruebas?.ejecutadas ? `${pre.pruebas.comando} → salida ${pre.pruebas.codigo}, total ${pre.pruebas.total ?? '?'}, fallidas ${pre.pruebas.fallidas ?? '?'}, omitidas ${pre.pruebas.omitidas ?? '?'}` : `no ejecutadas (${pre.pruebas?.motivo})`}`,
+      `- Pruebas: ${pre.pruebas?.ejecutadas ? `${etiquetaPruebas(pre.pruebas)} → salida ${pre.pruebas.codigo}, total ${pre.pruebas.total ?? '?'}, fallidas ${pre.pruebas.fallidas ?? '?'}, omitidas ${pre.pruebas.omitidas ?? '?'}` : `no ejecutadas (${pre.pruebas?.motivo})`}`,
       `- Avisos del precheck: ${(pre.avisos || []).map((a) => `${a.regla}: ${a.mensaje}`).join(' · ') || 'ninguno'}`,
     );
   } else {
@@ -436,8 +507,12 @@ function revisar(root, pos, fl) {
   const revF = join(dir, archivoRonda('revision', modo, n, 'json'));
   const selloF = join(dir, archivoRonda('sello', modo, n, 'json'));
   return conLock(root, { tarea: estado.id, ronda: n, fase: `revisar-${modo}` }, () => {
-    rmSync(revF, { force: true });
+    const rc = compuertaRama(root, estado);
+    if (rc) return rc;
+    rmSync(contenido(root, revF), { force: true });
+    contenido(root, selloF);
     const antes = P.fotoArbol(root);
+    if (!antes.ok) return fallo('RSC_ROLES_GIT', 'no se pudo leer HEAD, la rama o el árbol antes de la revisión; el Revisor no se llama');
     // Never `codex exec resume`: a fresh ephemeral session per round, read-only, schema-bound.
     const res = lanzar(bin.argv, [
       'exec', '--ephemeral', '-m', p.modelo,
@@ -445,8 +520,9 @@ function revisar(root, pos, fl) {
       '-s', 'read-only', '-C', root, '--output-schema', ESQUEMA, '-o', revF, '-',
     ], { cwd: root, input });
     const despues = P.fotoArbol(root);
+    if (!despues.ok) return fallo('RSC_ROLES_GIT', 'no se pudo leer HEAD, la rama o el árbol después de la revisión; revisión descartada, sin sello');
     const cambios = [];
-    if (!P.mismaFoto(antes, despues)) cambios.push('árbol o HEAD');
+    if (!P.mismaFoto(antes, despues)) cambios.push('árbol, rama o HEAD');
     if (planF && (!existsSync(planF) || G.sha256(readFileSync(planF, 'utf8')) !== planSha)) cambios.push(`plan-r${n}.md`);
     if (preRaw !== null) {
       let ahora = null;
@@ -468,11 +544,7 @@ function revisar(root, pos, fl) {
     const vistos = new Set();
     for (const k of Object.keys(rondas).map(Number).filter((k) => k < n)) (rondas[k].hallazgos || []).forEach((h) => vistos.add(h.id));
     const hallazgos = revision.hallazgos.map((h) => ({ id: h.id, prioridad: h.prioridad, verificado: h.verificado, archivo: G.archivoDe(h.ubicacion) }));
-    let archivosTocados = [];
-    if (modo === 'codigo') {
-      const desde = rondas[n - 1]?.head || estado.base;
-      archivosTocados = P.git(root, ['diff', '--name-only', '-z', '--no-renames', desde, head]).out.split('\0').filter(Boolean);
-    }
+    const asignada = G.ramaAsignada(estado);
     const sello = {
       version: 1,
       id: estado.id,
@@ -480,6 +552,9 @@ function revisar(root, pos, fl) {
       modo,
       head,
       base: estado.base,
+      // The branch is signed: the seal is valid only on it (or on a confirmed detached HEAD).
+      rama: asignada.nombre,
+      ramaEstado: asignada.nombre === null ? 'detached' : 'rama',
       veredicto_revisor: revision.veredicto,
       veredicto_efectivo: ef.veredicto,
       motivo: ef.motivo,
@@ -490,7 +565,7 @@ function revisar(root, pos, fl) {
     };
     sello.firma = G.firmar(sello);
     const selloRaw = `${JSON.stringify(sello, null, 2)}\n`;
-    writeFileSync(selloF, selloRaw);
+    escribir(root, selloF, selloRaw);
     rondas[n] = {
       ...(rondas[n] || {}),
       revisada: true,
@@ -504,7 +579,7 @@ function revisar(root, pos, fl) {
       sello_sha256: G.sha256(selloRaw),
     };
     if (modo === 'plan' && ef.veredicto === 'APTO') estado.planAprobado = { archivo: `plan-r${n}.md`, sha256: planSha, ronda: n };
-    escribirJson(join(dir, 'estado.json'), estado);
+    escribirJson(root, join(dir, 'estado.json'), estado);
     if (ef.hallazgos_sin_verificar.length) decir(`  sin verificar (P1/P2): ${ef.hallazgos_sin_verificar.join(', ')}`);
     decir(`RSC_ROLES_VERDICT ${ef.veredicto} · revisor ${revision.veredicto} · ${ef.motivo} · ${archivoRonda('sello', modo, n, 'json')}`);
     return SALIDA[ef.veredicto];
@@ -517,6 +592,8 @@ function evaluarSello(root, dir, estado) {
   const n = [3, 2, 1].find((k) => existsSync(join(dir, `sello-r${k}.json`)));
   if (!n) return { codigo: 1, motivo: 'sin sello de código', ronda: null };
   const mal = (motivo) => ({ codigo: 2, motivo, ronda: n });
+  // A git read that fails is an operational error (RSC_ROLES_GIT), never a valid or a tampered seal.
+  const sinGit = (motivo) => ({ codigo: 2, motivo, ronda: n, error: 'RSC_ROLES_GIT' });
   let raw;
   let sello;
   try { raw = readFileSync(join(dir, `sello-r${n}.json`), 'utf8'); sello = JSON.parse(raw); } catch { return mal(`sello-r${n}.json ilegible`); }
@@ -531,9 +608,18 @@ function evaluarSello(root, dir, estado) {
   if (preRaw === null || G.sha256(preRaw) !== sello.precheck_sha256) return mal(`precheck-r${n}.json fue alterado o falta`);
   try { if (!G.verificarFirma(JSON.parse(preRaw), 'sha256')) return mal(`la firma interna de precheck-r${n}.json no coincide`); } catch { return mal(`precheck-r${n}.json ilegible`); }
   const head = P.headDe(root);
+  if (!head) return sinGit('no se pudo leer HEAD');
   if (head !== sello.head) return mal(`HEAD cambió desde el sello (${String(sello.head).slice(0, 12)} → ${String(head).slice(0, 12)})`);
+  const er = P.estadoRama(root);
+  if (er.estado === 'error') return sinGit('no se pudo leer la rama activa');
+  // Seals from before the branch was signed are checked against estado.json.
+  const asignada = G.ramaAsignada(Object.hasOwn(sello, 'rama') ? sello : estado);
+  if (!asignada.ok) return mal('rama sellada sin confirmar (rama null sin HEAD separado confirmado)');
+  const activa = er.estado === 'rama' ? er.nombre : null;
+  if (activa !== asignada.nombre) return mal(`rama activa ${activa ?? '(detached)'}, sellada ${asignada.nombre ?? '(detached)'}`);
   const sucios = P.cambiosArbol(root);
-  if (!sucios || sucios.length) return mal('el árbol tiene cambios sin commit');
+  if (sucios === null) return sinGit('git status falló');
+  if (sucios.length) return mal('el árbol tiene cambios sin commit');
   if (!(sello.veredicto_efectivo in SALIDA)) return mal('veredicto desconocido en el sello');
   return { codigo: SALIDA[sello.veredicto_efectivo], motivo: `sello-r${n}.json íntegro: ${sello.veredicto_efectivo}`, ronda: n, veredicto: sello.veredicto_efectivo };
 }
@@ -542,7 +628,7 @@ function verificarSello(root, pos) {
   const t = cargar(root, pos[0]);
   if (t.code) return t.code;
   const v = evaluarSello(root, t.dir, t.estado);
-  if (v.codigo === 2) return fallo('RSC_ROLES_SEAL_INVALID', v.motivo);
+  if (v.codigo === 2) return fallo(v.error || 'RSC_ROLES_SEAL_INVALID', v.motivo);
   decir(`RSC_ROLES_SEAL ${v.motivo}`);
   return v.codigo;
 }
@@ -593,8 +679,9 @@ export async function runRoles(args, { cwd = process.cwd() } = {}) {
   if (!top.ok) return fallo('RSC_ROLES_NOT_A_REPO', 'ejecuta rsc-sw roles dentro de un repositorio git');
   const root = top.out.trim();
   try {
-    return await COMANDOS[sub](root, pos, fl);
+    return await COMANDOS[sub](root, pos, fl, { cwd });
   } catch (e) {
+    if (typeof e?.code === 'string' && e.code.startsWith('RSC_ROLES_')) return fallo(e.code, String(e.message).split('\n')[0]);
     return fallo('RSC_ROLES_ERROR', String(e?.message || e).split('\n')[0]);
   }
 }

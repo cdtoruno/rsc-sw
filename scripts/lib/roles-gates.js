@@ -117,35 +117,59 @@ export function frenoConvergencia(estado, n) {
   return { activo: false, motivo: null };
 }
 
-const vivo = (pid) => {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+// 'vivo' | 'muerto' (only ESRCH confirms death) | 'incierto'.
+const estadoPid = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return 'incierto';
+  try { process.kill(pid, 0); return 'vivo'; } catch (e) {
+    if (e.code === 'ESRCH') return 'muerto';
+    return e.code === 'EPERM' ? 'vivo' : 'incierto';
+  }
 };
 
+// → { estado: 'ausente' | 'vivo' | 'muerto' | 'incierto', owner }. Unreadable or unparsable is never stale.
+function leerDueno(lockPath) {
+  let raw;
+  try { raw = readFileSync(lockPath, 'utf8'); } catch (e) {
+    return { estado: e.code === 'ENOENT' ? 'ausente' : 'incierto', owner: null };
+  }
+  let owner;
+  try { owner = JSON.parse(raw); } catch { return { estado: 'incierto', owner: null }; }
+  if (!owner || typeof owner !== 'object') return { estado: 'incierto', owner: null };
+  return { estado: estadoPid(owner.pid), owner };
+}
+
 // One writer at a time. The lock is created by hard-linking a fully written temp file, which is
-// atomic: nobody ever reads a half-written lock. A lock whose PID is dead (or unreadable) is stale
-// and is removed once. → { ok: true, release } | { ok: false, owner }.
+// atomic: nobody ever reads a half-written lock, and a link never replaces an existing lock. Only a
+// lock whose PID is confirmed dead is recovered, under the `.recover` mutex and after a re-read; a
+// lock that vanished is never deleted (whoever holds it now is alive), and an unreadable one is kept.
+// → { ok: true, release } | { ok: false, owner, recuperando? }.
 export function adquirirLock(lockPath, info = {}) {
   const token = randomBytes(8).toString('hex');
   const body = JSON.stringify({ pid: process.pid, token, desde: new Date().toISOString(), ...info });
   const tmp = `${lockPath}.${process.pid}.${token}`;
   writeFileSync(tmp, body, { mode: 0o600 });
+  const enlazar = () => { try { linkSync(tmp, lockPath); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
+  const tomado = () => ({ ok: true, release: () => liberarLock(lockPath, token) });
+  const ocupado = () => ({ ok: false, owner: leerDueno(lockPath).owner });
   try {
-    for (let intento = 0; intento < 2; intento++) {
-      try {
-        linkSync(tmp, lockPath);
-        return { ok: true, release: () => liberarLock(lockPath, token) };
-      } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
-        let owner = null;
-        try { owner = JSON.parse(readFileSync(lockPath, 'utf8')); } catch { owner = null; }
-        if (owner && vivo(owner.pid)) return { ok: false, owner };
-        try { unlinkSync(lockPath); } catch { /* someone else cleaned it */ }
-      }
+    if (enlazar()) return tomado();
+    const d = leerDueno(lockPath);
+    if (d.estado === 'ausente') return enlazar() ? tomado() : ocupado();
+    if (d.estado !== 'muerto') return { ok: false, owner: d.owner };
+    const mutex = `${lockPath}.recover`;
+    try { writeFileSync(mutex, `${process.pid}\n`, { flag: 'wx', mode: 0o600 }); } catch (e) {
+      if (e.code === 'EEXIST') return { ok: false, owner: d.owner, recuperando: true };
+      throw e;
     }
-    let owner = null;
-    try { owner = JSON.parse(readFileSync(lockPath, 'utf8')); } catch { /* gone */ }
-    return { ok: false, owner };
+    try {
+      const d2 = leerDueno(lockPath);
+      if (d2.estado === 'ausente') return enlazar() ? tomado() : ocupado();
+      if (d2.estado !== 'muerto') return { ok: false, owner: d2.owner };
+      try { unlinkSync(lockPath); } catch (e) { if (e.code !== 'ENOENT') return { ok: false, owner: d2.owner }; }
+      return enlazar() ? tomado() : ocupado();
+    } finally {
+      try { unlinkSync(mutex); } catch { /* already gone */ }
+    }
   } finally {
     try { unlinkSync(tmp); } catch { /* already gone */ }
   }
@@ -156,4 +180,15 @@ export function liberarLock(lockPath, token) {
     const owner = JSON.parse(readFileSync(lockPath, 'utf8'));
     if (owner.pid === process.pid && owner.token === token) unlinkSync(lockPath);
   } catch { /* not ours or already gone */ }
+}
+
+// The branch a task was assigned. A named branch is a non-empty string (also in tasks written before
+// `ramaEstado` existed). A detached HEAD counts only when the task recorded it as confirmed by git
+// (`ramaEstado: 'detached'`): the previous version wrote `rama: null` for a detached HEAD and for a
+// git error alike. → { ok: true, nombre: string | null } | { ok: false }.
+export function ramaAsignada(registro) {
+  const rama = registro?.rama;
+  if (typeof rama === 'string' && rama && (registro.ramaEstado ?? 'rama') === 'rama') return { ok: true, nombre: rama };
+  if ((rama === null || rama === undefined) && registro?.ramaEstado === 'detached') return { ok: true, nombre: null };
+  return { ok: false };
 }

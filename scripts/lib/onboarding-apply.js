@@ -13,7 +13,7 @@ import { createBackup, restoreBackup } from './backups.js';
 import { RETIRED_SKILLS, replaceRetired } from './retired-skills.js';
 import { CONSTITUTION_PATH, constitutionIsDraft } from './constitution-draft.js';
 import { LAYER_IGNORE, TEMPLATE_SOURCE, targetName, templateAssets } from './tools-skeleton.js';
-import { formatRoles, materializeRoles } from './roles-onboarding.js';
+import { assertRolesTargets, formatRoles, materializeRoles } from './roles-onboarding.js';
 
 const sameSet = (a = [], b = []) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
@@ -340,6 +340,7 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
       .map((path) => relative(cwd, path).split(sep).join('/')),
   ])];
   assertManagedPathsStayInsideRoot(cwd, transactionPaths);
+  if (plan.record.roles) assertRolesTargets(cwd);
   const snapshotPaths = transactionPaths.filter((path) => path !== '.rsc/backups/');
   const transaction = createBackup({
     cwd, operation: 'onboarding-transaction', target: plan.policy.targets.join('-'),
