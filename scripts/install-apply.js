@@ -118,7 +118,9 @@ export function generatedHookFiles({ target, cwd, policy }) {
     ...(laneGate ? [join(cwd, '.rsc', 'ftd-nudge.mjs')] : [])];
 }
 
-export function managedPathsForInstall({ skillIds, agentIds = [], target, home, cwd, policy }) {
+// `forPlan`: the accepted plan does not govern the git-permissions file. It is off by default, so a
+// plan requiring it would fail its own verification; the onboarding transaction still backs it up.
+export function managedPathsForInstall({ skillIds, agentIds = [], target, home, cwd, policy, forPlan = false }) {
   const paths = targetPaths(target, home, cwd);
   const plan = planInstall({ skillIds, target, home, cwd, hooks: policy?.alwaysOn !== false });
   const out = [paths.stateFile, versionFile(cwd), baseVersionsFile(cwd)];
@@ -130,7 +132,7 @@ export function managedPathsForInstall({ skillIds, agentIds = [], target, home, 
   if (policy?.memory !== false) out.push(...memoryManagedPaths(target, cwd));
   out.push(...updateManagedPaths(target, cwd));
   out.push(...knowledgeManagedPaths(target, cwd));
-  if (gitPermissionsPath(target, cwd)) out.push(gitPermissionsPath(target, cwd)); // backed up before it is merged into
+  if (!forPlan && gitPermissionsPath(target, cwd)) out.push(gitPermissionsPath(target, cwd)); // backed up before it is merged into
   if (targetHasAgents(target)) {
     const state = readState(paths.stateFile);
     const explicit = [...new Set([...(state.explicitAgents || readManifest(cwd)?.agents || []), ...agentIds])];
@@ -255,11 +257,12 @@ export async function applyInstall({ skillIds = [], agentIds = [], target, home,
   // declaration is the only thing that knows what the team decided) from a built machine (the
   // local markers are the authority, and a pull must not overwrite them).
   const fromScratch = !existsSync(join(cwd, '.rsc'));
-  // Git permissions are on for a project adopted from scratch (no manifest yet); an older project
-  // keeps what it declared, and absent means "never decided": nothing is added or removed there.
+  // Git permissions are off for a project adopted from scratch (no manifest yet) until someone runs
+  // `rsc-sw git-permissions on`; an older project keeps what it declared, and absent means "never
+  // decided": nothing is added or removed there.
   const declaredGit = readManifest(cwd)?.gitPermissions;
   const newProject = !existsSync(join(cwd, '.rsc.json'));
-  const gitPermissions = newProject ? true : declaredGit;
+  const gitPermissions = newProject ? false : declaredGit;
   const paths = targetPaths(target, home, cwd);
   const plan = planInstall({ skillIds, target, home, cwd, hooks: policy?.alwaysOn !== false });
   // What this pass prunes, decided BEFORE the backup so the backup holds it: a skill link this
@@ -374,7 +377,12 @@ export async function applyInstall({ skillIds = [], agentIds = [], target, home,
   // DeepSeek Harness only reads hooks through a machine-level bridge (targets/deepseek-bridge.js).
   if (target === 'deepseek') state.deepseekBridge = wireDeepseekBridge();
   if (gitPermissions === true) state.gitPermissions = wireGitPermissions(target, cwd);
-  else if (gitPermissions === false) { unwireGitPermissions(target, cwd); state.gitPermissions = { mode: 'off' }; }
+  else if (gitPermissions === false) {
+    // Only take back what this target recorded as wired. Off by default means a first install must
+    // not strip matching rules the person wrote by hand (a force-push `ask`, say).
+    if (priorState.gitPermissions?.mode === 'wired') unwireGitPermissions(target, cwd);
+    state.gitPermissions = { mode: 'off' };
+  }
   const context7OptOut = join(cwd, '.rsc', '.no-context7');
   if (policy?.context7 === false) {
     mkdirSync(dirname(context7OptOut), { recursive: true });

@@ -1020,9 +1020,10 @@ async function main() {
       return;
     }
     case 'git-permissions': {
-      // On for a project installed from scratch: the agent commits, pushes and opens the PR without a
-      // prompt each time (a force-push still asks; the guards still apply). A PROJECT decision, saved as
-      // `gitPermissions` in `.rsc.json` so a clone gets the same; an older project starts undecided.
+      // Off for a project installed from scratch; `on` lets the agent commit, push and open the PR
+      // without a prompt each time (a force-push still asks; the guards still apply). A PROJECT
+      // decision, saved as `gitPermissions` in `.rsc.json` so a clone gets the same; an older project
+      // starts undecided.
       const sub = argv[1] || 'status';
       const root = process.cwd();
       const { readManifest, writeManifest } = await import('./lib/manifest-file.js');

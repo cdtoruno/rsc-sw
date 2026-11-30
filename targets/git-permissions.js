@@ -1,13 +1,15 @@
-// Git permissions: on a harness installed from scratch, the agent may `git commit`, `git push` and
-// `gh pr create` without asking — the three steps that close every lane (branch → commit → push →
+// Git permissions: once turned on (`rsc-sw git-permissions on`), the agent may `git commit`, `git push`
+// and `gh pr create` without asking — the three steps that close every lane (branch → commit → push →
 // PR). A force-push still asks wherever the assistant can say so. In Claude Code the guards are
 // untouched: a commit on a closed default branch is still denied by branch-guard, whatever the
 // permission says. No other assistant runs rsc's guards, and `on|off|status` says so (#298).
 //
-// A PROJECT decision, recorded as `gitPermissions` in `.rsc.json`: true on a brand-new project, absent
-// on one adopted before this existed (nothing changes there until `rsc git-permissions on`), false
-// after `rsc git-permissions off`. Only rsc's own entries are ever added or removed; whatever the
-// person allowed or denied stays exactly as it was.
+// A PROJECT decision, recorded as `gitPermissions` in `.rsc.json`: false on a brand-new project (the
+// assistant asks as usual until someone turns it on), absent on one adopted before this existed
+// (nothing changes there until `rsc-sw git-permissions on`), true after `on`, false after `off`.
+// Only rsc's own entries are ever added or removed; whatever the person allowed or denied stays as it
+// was. Install and sync take them back only where this target recorded them as wired, so turning
+// this off by default never strips a matching rule the person wrote on a first install.
 //
 // Cursor is left out on purpose: its CLI matches only the first word (`Shell(git)`), so allowing a
 // push there would allow every git and gh command, `reset --hard` and `repo delete` included.

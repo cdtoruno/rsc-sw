@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { applyInstall, pruneSharedBases, removeTargetInstall } from '../install-apply.js';
 import { targetPaths } from '../../targets/index.js';
+import { gitPermissionsPath } from '../../targets/git-permissions.js';
 import { targetHasAgents } from '../../targets/agents.js';
 import { readState } from './state.js';
 import { readManifest, writeManifest } from './manifest-file.js';
@@ -295,6 +296,11 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
     '.rsc.json',
     // Mutable after onboarding: snapshot it for rollback without adding it to the plan's digests.
     '.rsc/.no-emoji',
+    // Same for the git-permissions files: off by default and toggled later, so outside the plan, but
+    // an onboarding that wires or unwires them must still roll them back.
+    ...[...plan.policy.targets, ...(previousPlan?.policy?.targets || [])]
+      .map((target) => gitPermissionsPath(target, cwd)).filter(Boolean)
+      .map((path) => relative(cwd, path).split(sep).join('/')),
   ])];
   assertManagedPathsStayInsideRoot(cwd, transactionPaths);
   const snapshotPaths = transactionPaths.filter((path) => path !== '.rsc/backups/');

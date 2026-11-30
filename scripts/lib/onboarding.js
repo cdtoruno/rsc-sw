@@ -348,7 +348,7 @@ export function buildOnboardingPlan(record, evidence) {
     '.rsc/.no-context7',
     // The install-time workflow answer (applyWorkflowDecision): the one marker it writes.
     ...(normalized.workflow === 'branches' ? ['.rsc/.no-trunk-open'] : normalized.workflow === 'main' ? ['.rsc/.no-trunk-guard'] : []),
-    ...normalized.targets.flatMap((target) => managedPathsForInstall({ skillIds: skills, target, cwd: root, policy })
+    ...normalized.targets.flatMap((target) => managedPathsForInstall({ skillIds: skills, target, cwd: root, policy, forPlan: true })
       .map((path) => relative(root, path).split(sep).join('/'))),
   ])].sort() : ['.rsc.json', '.rsc/', '02-DOCS/wiki/harness/'];
   // El suelo viaja dentro del plan a propósito: así un recibo aceptado por una versión anterior no

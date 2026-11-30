@@ -312,9 +312,11 @@ same name is refused, and `doctor` lists what is yours by reading the files. Dec
 
 #### Git permissions
 
-A harness installed from scratch lets the agent run `git commit`, `git push` and `gh pr create`
-without asking, because those steps close every lane. A force-push still asks, and in Claude Code a
-commit on a closed `main` is still refused. It is saved as `gitPermissions` in `.rsc.json`.
+Off by default: a harness installed from scratch adds no permission rules, and the assistant asks as
+it always does. `rsc git-permissions on` lets the agent run `git commit`, `git push` and
+`gh pr create` without asking, because those steps close every lane. A force-push still asks, and in
+Claude Code a commit on a closed `main` is still refused. It is saved as `gitPermissions` in
+`.rsc.json`, so a clone gets the same. A first install leaves the rules you wrote yourself alone.
 
 | Assistant | Where it goes |
 | --- | --- |
