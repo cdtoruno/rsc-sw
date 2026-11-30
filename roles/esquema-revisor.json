@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Informe del Revisor (rsc-sw roles)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["veredicto", "resumen", "cierres", "hallazgos", "comprobado_ok", "pendientes_propietario"],
+  "properties": {
+    "veredicto": {
+      "type": "string",
+      "enum": ["APTO", "NO_APTO", "INCONCLUSO"]
+    },
+    "resumen": {
+      "type": "string",
+      "description": "Máximo 3 frases."
+    },
+    "cierres": {
+      "type": "array",
+      "description": "En R2/R3: estado de cada ID previo. Vacío en R1.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "estado", "evidencia"],
+        "properties": {
+          "id": { "type": "string" },
+          "estado": { "type": "string", "enum": ["cerrado", "abierto"] },
+          "evidencia": { "type": "string", "description": "Una frase verificable con ruta:línea o salida." }
+        }
+      }
+    },
+    "hallazgos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "prioridad", "origen", "ubicacion", "causa", "demostracion", "correccion", "prueba_regresion", "verificado"],
+        "properties": {
+          "id": { "type": "string" },
+          "prioridad": { "type": "string", "enum": ["P1", "P2", "P3"] },
+          "origen": { "type": "string", "enum": ["nuevo", "correccion", "omitido_antes"] },
+          "ubicacion": { "type": "string", "description": "ruta:línea" },
+          "causa": { "type": "string", "description": "Máximo 2 frases." },
+          "demostracion": { "type": "string", "description": "Condición inicial -> operación -> resultado observado." },
+          "correccion": { "type": "string", "description": "Cambio concreto en 1-2 frases." },
+          "prueba_regresion": { "type": "string", "description": "Qué falla hoy y qué pasa corregido, en 1 frase." },
+          "verificado": { "type": "boolean", "description": "true solo si el hallazgo se trazó en el código o se reprodujo (finding-verifier)." }
+        }
+      }
+    },
+    "comprobado_ok": {
+      "type": "array",
+      "description": "Controles o criterios verificados en verde.",
+      "items": { "type": "string" }
+    },
+    "pendientes_propietario": {
+      "type": "array",
+      "description": "Decisiones o límites que debe aprobar el propietario.",
+      "items": { "type": "string" }
+    }
+  }
+}

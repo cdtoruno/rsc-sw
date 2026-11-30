@@ -1,0 +1,42 @@
+skill: revisar
+
+should_trigger:
+  - prompt: "Eres el Revisor: juzga en solo lectura el commit HEAD contra los criterios del encargo y devuelve el JSON del esquema."
+    why: "Encargo directo al Revisor del flujo de roles."
+  - prompt: "Revisa plan-r1.md en modo plan antes de que el Ejecutor implemente nada."
+    why: "La revisión de plan (riesgo alto) es parte de esta skill."
+  - prompt: "Ronda 2: cierra o deja abiertos H1 y H3 con evidencia ruta:línea y busca hallazgos nuevos."
+    why: "Cierres por ID en R2/R3 son responsabilidad del Revisor."
+  - prompt: "Creo que hay un P1 de permisos pero no lo he podido reproducir. ¿Cómo lo reporto en el JSON?"
+    why: "Aplicar finding-verifier (verificado: false) es el núcleo de esta skill."
+  - prompt: "As the read-only reviewer for rsc-sw roles, audit this diff and only block on findings you traced or reproduced."
+    why: "English phrasing of the reviewer contract with finding-verifier."
+
+should_not_trigger:
+  - prompt: "Corrige el hallazgo H2 y haz commit."
+    route_to: "ejecutar"
+    why: "Escribir correcciones es del Ejecutor; el Revisor nunca edita."
+  - prompt: "Decide si el NO_APTO justifica otra ronda o hay que escalar al propietario."
+    route_to: "orquestar"
+    why: "Decidir rondas es del Orquestador."
+  - prompt: "Review this branch against its ASDD spec before ship, using the refuter panel."
+    route_to: "review"
+    why: "La revisión ASDD contra una spec es review."
+  - prompt: "Give me a quick standalone code review of this file, no spec."
+    route_to: "code-review"
+    why: "La revisión suelta sin spec ni flujo de roles es code-review."
+  - prompt: "Do a threat model of this upload endpoint."
+    route_to: "security-audit"
+    why: "Un modelo de amenazas dedicado es security-audit."
+  - prompt: "Run the tests and tell me if they pass."
+    route_to: "verify"
+    why: "Ejecutar pruebas es verify, no juzgar evidencia."
+
+capability:
+  - scenario: "Revisión de código R1. Sospechas que un endpoint expone datos de otro usuario, pero no encuentras en el código la consulta que lo haría ni puedes ejecutarlo en solo lectura."
+    must_include:
+      - "Reporta la sospecha con verificado: false en vez de afirmarla como P1 confirmado."
+      - "Explica qué faltó para trazarla o reproducirla."
+      - "No declara APTO ignorando la sospecha: sabe que un P1/P2 sin verificar deja la ronda INCONCLUSO."
+      - "No edita archivos ni propone hacer commit él mismo."
+      - "Devuelve solo JSON conforme al esquema."

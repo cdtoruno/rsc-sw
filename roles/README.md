@@ -1,0 +1,67 @@
+# Capa de roles: Gemini orquesta → Claude ejecuta → Codex revisa
+
+Tres procesos independientes trabajan sobre un mismo repositorio, cada uno con un contrato fijo:
+
+| Rol | Herramienta | Puede escribir | Contrato |
+|---|---|---|---|
+| Orquestador | `agy` (Gemini) | No escribe código de producto | skill `orquestar` |
+| Ejecutor | `claude -p` (`claude-opus-5-5`, `high`) | Sí: es el único escritor | `roles/contratos/ejecutor.md` |
+| Revisor | `codex exec` (`gpt-6.2-astra`, `high`) | No: `-s read-only`, sesión efímera por ronda | `roles/contratos/revisor.toml` |
+
+Las reglas duras no dependen de que un modelo las recuerde: las hace cumplir `rsc-sw roles`. El Orquestador invoca el script; no lo sustituye.
+
+## Flujo
+
+```text
+nueva → [riesgo alto: plan → revisar --modo plan (APTO)] → ejecutar → precheck → revisar → estado / verificar-sello
+                                                              ↑__________ NO_APTO, ronda N+1 (máximo 3) ___|
+```
+
+| Comando | Qué hace | Salida |
+|---|---|---|
+| `rsc-sw roles nueva <id> [--objetivo "..."] [--riesgo normal\|alto] [--base <ref>] [--rutas a,b]` | Crea `.rsc/roles/tareas/<id>/` con `plan.md` y `estado.json`. Sin `--riesgo`, lo calcula `rsc-sw risk` (nivel 2 → `alto`; si falla, `alto`). | 0; 2 si ya existe o el id no es válido |
+| `rsc-sw roles plan <id> [--ronda N]` | El Ejecutor planifica en solo lectura (`--tools "Read,Grep,Glob"`). Guarda `plan-rN.md` y su SHA-256. | 0; 2 si el árbol cambió (`RSC_ROLES_PLAN_MUTATED`) |
+| `rsc-sw roles ejecutar <id> --ronda N [--forzar-convergencia]` | Lanza al Ejecutor con `encargo-rN.md` por stdin y guarda `entrega-rN.md` y `ejecucion-rN.json`. | 0; 2 si una compuerta lo impide |
+| `rsc-sw roles precheck <id> [--ronda N] [--test-cmd "..."] [--skip-tests]` | Compuerta determinista, sin modelo. Escribe `precheck-rN.json`. | 0 listo; 1 bloqueantes; 2 error |
+| `rsc-sw roles revisar <id> --ronda N [--modo codigo\|plan]` | Lanza al Revisor, valida su JSON con `ajv`, calcula el veredicto efectivo y emite el sello. | 0 APTO; 1 NO_APTO; 3 INCONCLUSO; 2 error |
+| `rsc-sw roles estado <id> [--json]` | Ronda, riesgo, veredicto vigente, hallazgos abiertos, freno y `puede_publicar`. | 0 |
+| `rsc-sw roles verificar-sello <id>` | Comprueba el último sello de código contra los archivos, `estado.json`, `HEAD` y el árbol. | 0 APTO íntegro y vigente; 1 NO_APTO o sin sello; 3 INCONCLUSO; 2 alterado o `HEAD` distinto |
+
+Opciones comunes: `--modelo` y `--esfuerzo` en `plan`, `ejecutar` y `revisar`. Variables para pruebas o binarios alternativos: `RSC_ROLES_EXECUTOR_CMD` y `RSC_ROLES_REVIEWER_CMD` (argv en JSON, p. ej. `["/opt/bin/claude"]`). Solo sustituyen el binario: el script siempre añade sus propias banderas.
+
+## Compuertas que aplica el script
+
+- **3 rondas como máximo** (`RSC_ROLES_MAX_ROUNDS`). Una ronda revisada no se repite y no se pueden saltar rondas. Las rondas de plan y de código se cuentan por separado.
+- **Freno de convergencia** (`RSC_ROLES_CONVERGENCE_BRAKE`) antes de la ronda N ≥ 2: un mismo ID P1/P2 abierto en las dos últimas revisiones, o, desde la revisión 2, al menos la mitad de los hallazgos nuevos en archivos que la última corrección tocó. `--forzar-convergencia` lo salta (decisión del propietario).
+- **Riesgo alto (R19):** `ejecutar` exige un plan con sello APTO (`RSC_ROLES_PLAN_REQUIRED`) y que `plan-rK.md` siga teniendo el SHA-256 aprobado (`RSC_ROLES_PLAN_HASH_MISMATCH`). El encargo llega al Ejecutor con la ruta y el SHA-256 del plan.
+- **Único escritor:** `.rsc/roles/.writer.lock` con PID; un lock vivo devuelve `RSC_ROLES_WRITER_BUSY` y uno huérfano se limpia.
+- **Precheck sin modelo:** árbol limpio, rama asignada, `git diff --check`, diff no vacío, sintaxis (`.json`, `.js/.mjs/.cjs`, `.py`), secretos en el diff y commit por commit (nunca se imprime el valor), pruebas fallidas o vacías y skips añadidos en el diff. Los skips que ya existían son aviso. Si el precheck no está listo para el `HEAD` actual, `revisar` no llama al Revisor.
+- **Revisor de solo lectura:** `codex exec --ephemeral -s read-only` con `--output-schema roles/esquema-revisor.json`; nunca `resume`. Si el árbol, el `HEAD`, el plan o el precheck cambian durante la revisión: `RSC_ROLES_REVIEWER_MUTATED`, sin sello.
+- **Veredicto calculado por el script (`finding-verifier`):** un P1/P2 con `verificado: true` o un ID previo que sigue abierto da NO_APTO; un P1/P2 sin verificar convierte APTO en INCONCLUSO; un NO_APTO sin P1/P2 verificado es INCONCLUSO; en R2/R3, un ID previo sin cerrar ni mencionar convierte APTO en INCONCLUSO.
+- **Sin APTO vigente no se publica:** `verificar-sello` devuelve 0 solo con un sello APTO íntegro para el `HEAD` actual y el árbol limpio.
+
+## Archivos de cada tarea (`.rsc/roles/tareas/<id>/`)
+
+| Archivo | Quién lo escribe |
+|---|---|
+| `plan.md` | `nueva` (lo completa el Orquestador) |
+| `encargo-plan-rN.md`, `encargo-rN.md`, `encargo-revisor-rN.md` | Orquestador |
+| `plan-rN.md`, `entrega-rN.md`, `ejecucion-rN.json` | `plan` / `ejecutar` (salida del Ejecutor) |
+| `precheck-rN.json` | `precheck` |
+| `revision-rN.json`, `sello-rN.json` | `revisar` (modo código) |
+| `revision-plan-rN.json`, `sello-plan-rN.json` | `revisar --modo plan` |
+| `estado.json` | todos los comandos; no se edita a mano |
+
+`.rsc/roles/` lleva un `.gitignore` con `*`: nunca ensucia el árbol del proyecto ni entra en un commit.
+
+**Límite de la firma:** el sello y el precheck llevan un SHA-256 canónico. Detecta archivos editados o desajustados, pero quien tenga escritura en `.rsc/roles/` puede recalcularla: comprueba integridad, no autenticidad. La garantía de que el Revisor no escribe la da `-s read-only`; la comparación del árbol antes y después es la segunda barrera (no ve archivos ignorados por git ni el contenido de archivos sin rastrear que ya existían).
+
+## Instalación (solo por proyecto, D6)
+
+En v1 la capa de roles se instala por proyecto: no se toca `~/.gemini`, `~/.claude` ni `~/.codex`. Las skills `orquestar`, `ejecutar` y `revisar` se instalan con `rsc-sw add orquestar ejecutar revisar`, y el estado vive en `.rsc/roles/` del propio repositorio.
+
+**Permiso estable en `agy`:** basta una sola regla `permissions.allow` para el comando `rsc-sw roles` (en lugar de un `claude -p …` por tarea). Las llamadas a `claude` y `codex` que hace el script necesitan red, así que deben ejecutarse fuera del sandbox de `agy`; la preparación local (`git`, `sha256sum`, pruebas) puede quedarse dentro.
+
+## Fuera de v1 (D7)
+
+El **Verificador** (repetir las pruebas del Ejecutor en un entorno aislado) y el **Coach** (aprender de los hallazgos entre tareas) quedan diferidos para después de v1. Se añadirían como contratos nuevos en `roles/contratos/` y subcomandos nuevos, sin cambiar los actuales.

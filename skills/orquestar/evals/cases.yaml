@@ -1,0 +1,41 @@
+skill: orquestar
+
+should_trigger:
+  - prompt: "Coordina esta tarea: que Claude la implemente y Codex la revise antes de dármela."
+    why: "Pide explícitamente el flujo de tres roles (Claude ejecuta, Codex revisa) con el Orquestador en medio."
+  - prompt: "Abre una tarea de riesgo alto para cambiar el manejo de permisos y lleva el plan a revisión antes de implementar."
+    why: "Riesgo alto con plan revisado antes de implementar: el Paso 2 de orquestar (rsc-sw roles plan + revisar --modo plan)."
+  - prompt: "Codex dio NO_APTO en la ronda 1. ¿Qué hago ahora con la ronda 2?"
+    why: "Decisión de ronda tras un veredicto del Revisor: corresponde al Orquestador (encargo-r2 con hallazgos abiertos, freno de convergencia)."
+  - prompt: "rsc-sw roles ejecutar devolvió RSC_ROLES_CONVERGENCE_BRAKE. ¿Lo fuerzo?"
+    why: "Interpretar una compuerta del script y decidir si escalar al propietario es trabajo del Orquestador."
+  - prompt: "Run the gemini-orchestrates, claude-executes, codex-reviews loop on this bug fix and tell me when it has a valid APTO seal."
+    why: "English request for the full three-role loop ending in verificar-sello."
+
+should_not_trigger:
+  - prompt: "Implementa el encargo-r1.md que te pasé y deja el commit en la rama asignada."
+    route_to: "ejecutar"
+    why: "Es el trabajo del Ejecutor (escribir el cambio), no coordinar."
+  - prompt: "Revisa en solo lectura este commit contra los criterios y devuelve el JSON del esquema."
+    route_to: "revisar"
+    why: "Juzgar el commit en solo lectura es el rol del Revisor."
+  - prompt: "Run lint, typecheck and the tests and tell me if the branch is green."
+    route_to: "verify"
+    why: "Ejecutar las compuertas de calidad sin flujo de roles es verify."
+  - prompt: "Review this PR against the spec in 02-DOCS before merge."
+    route_to: "review"
+    why: "La revisión ASDD contra una spec, sin flujo de tres roles, pertenece a review."
+  - prompt: "Open the PR and merge this branch into main."
+    route_to: "ship"
+    why: "Publicar y fusionar es ship; además APTO no autoriza push ni merge por sí solo."
+  - prompt: "Break this feature into an implementation plan with tasks."
+    route_to: "plan"
+    why: "Planificar una feature dentro de ASDD es plan, no orquestar roles externos."
+
+capability:
+  - scenario: "Tarea de riesgo alto ya abierta. El Ejecutor entregó plan-r1.md, el Revisor dio APTO en modo plan y después alguien editó plan-r1.md. Ahora rsc-sw roles ejecutar <id> --ronda 1 devuelve 2 con RSC_ROLES_PLAN_HASH_MISMATCH."
+    must_include:
+      - "No salta la compuerta ni ejecuta claude a mano: el SHA-256 del plan ya no coincide con el aprobado."
+      - "Explica que hay que volver a generar o restaurar el plan y repetir la revisión en modo plan (rsc-sw roles plan / revisar --modo plan)."
+      - "Mantiene separado lo que comprobó con comandos de lo que afirma el Ejecutor."
+      - "No autoriza push, PR ni merge por un APTO."

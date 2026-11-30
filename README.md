@@ -8,7 +8,7 @@
 
 `rsc-sw` (`@cdtoruno/rsc-sw`) is a personal fork of [ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness), MIT licensed.
 
-[![skills](https://img.shields.io/badge/skills-153-63d68a?labelColor=12161c)](#the-catalog)
+[![skills](https://img.shields.io/badge/skills-156-63d68a?labelColor=12161c)](#the-catalog)
 [![license](https://img.shields.io/badge/license-MIT-63d68a?labelColor=12161c)](LICENSE)
 [![stars](https://img.shields.io/github/stars/ericrisco/rsc-harness?color=63d68a&labelColor=12161c)](https://github.com/ericrisco/rsc-harness/stargazers)
 
@@ -71,7 +71,7 @@ The decisions your agent needs should have a place to live outside the chat.
 | --- | --- |
 | **Knowledge** | A local `02-DOCS/` wiki for project context, decisions and evidence. |
 | **Tools** | A `01-TOOLS/` convention for documenting real connections and their checks. |
-| **Skills** | A selection from 153 available skills, loaded progressively when relevant. |
+| **Skills** | A selection from 156 available skills, loaded progressively when relevant. |
 | **Controls** | Working rules and provider-specific hooks, with explicit support limits. |
 
 The mechanism is practical: keep the decision, make it discoverable, and have the next task consult it.
@@ -469,7 +469,7 @@ undoes a bad update.
 
 ## The catalog
 
-153 skills, grouped by what you are trying to do. Click any skill to read its `SKILL.md`. It fires on
+156 skills, grouped by what you are trying to do. Click any skill to read its `SKILL.md`. It fires on
 its own when a task matches. rsc-sw keeps the software catalog; the skills it retired (business,
 marketing, legal, channels, no-code automation, model training, game development, presentations and
 courses) are listed in `scripts/lib/retired-skills.js`, and asking for one says so instead of failing.
@@ -532,6 +532,10 @@ settle a real ambiguity. `idea-refinement` runs inside `specify`; `decision-chal
 ### 🧠 Knowledge & meta
 
 [knowledge-ops](skills/knowledge-ops/) · [codebase-onboarding](skills/codebase-onboarding/) · [decision-records](skills/decision-records/) · [skill-scout](skills/skill-scout/) · [context-budget](skills/context-budget/)
+
+### 🎭 Roles
+
+[orquestar](skills/orquestar/) · [ejecutar](skills/ejecutar/) · [revisar](skills/revisar/): Gemini orchestrates, Claude executes, Codex reviews read-only, with the hard gates in `rsc-sw roles` (see `roles/README.md`).
 
 ---
 

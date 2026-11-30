@@ -38,6 +38,7 @@
     "scripts",
     "targets",
     "schema",
+    "roles",
     "skills",
     "manifest.json",
     "!**/__pycache__/**",

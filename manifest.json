@@ -1,7 +1,7 @@
 {
   "version": "4.2.1",
   "counts": {
-    "skills": 153,
+    "skills": 156,
     "agents": 32,
     "commands": 51,
     "fixedCommands": 20
@@ -1013,6 +1013,21 @@
       "profiles": []
     },
     {
+      "id": "ejecutar",
+      "description": "Use when acting as the Executor in the three-role flow (Claude, the only writer): turn a `rsc-sw roles` brief into the smallest verified change committed locally on the assigned branch with real evidence per criterion. High risk: plan read-only first, then check the approved plan's SHA-256. NOT orchestrating (`orquestar`) nor reviewing (`revisar`).",
+      "tags": [
+        "roles",
+        "executor",
+        "implementation",
+        "evidence"
+      ],
+      "recommends": [
+        "orquestar",
+        "revisar"
+      ],
+      "profiles": []
+    },
+    {
       "id": "electron",
       "description": "Use when building, hardening, or shipping a cross-platform Electron desktop app — main/renderer/preload process model, typed contextBridge IPC, locking down nodeIntegration/contextIsolation/sandbox/CSP, or packaging with signing and auto-update. NOT a Rust-backed shell on the native webview (that is tauri), nor the web UI inside it (that is react).",
       "tags": [
@@ -1876,6 +1891,21 @@
       ]
     },
     {
+      "id": "orquestar",
+      "description": "Use when coordinating a software task across three roles: Gemini (agy) orchestrates, Claude executes, Codex reviews read-only. Drives `rsc-sw roles nueva|plan|ejecutar|precheck|revisar|estado|verificar-sello` and obeys its hard gates. NOT writing the code (that is `ejecutar`), NOT judging it (that is `revisar`).",
+      "tags": [
+        "roles",
+        "orchestration",
+        "review",
+        "gates"
+      ],
+      "recommends": [
+        "ejecutar",
+        "revisar"
+      ],
+      "profiles": []
+    },
+    {
       "id": "parallel",
       "description": "Use when two or more pieces of work are genuinely independent — disjoint files, no shared state, no ordering edge — and should fan out across subagents, then be gathered and reconciled under a combined test suite. Decides WHAT can run concurrently; NOT the isolation it runs in (that is `worktrees`), NOT the per-unit TDD loop (that is `implement`).",
       "tags": [
@@ -2297,6 +2327,20 @@
         "core",
         "full"
       ]
+    },
+    {
+      "id": "revisar",
+      "description": "Use when acting as the Reviewer in the three-role flow: Codex judges a plan or a commit read-only, in a fresh ephemeral session per round, and returns JSON that `rsc-sw roles revisar` validates. A P1/P2 blocks only if traced or reproduced (finding-verifier). NOT spec-based ASDD review (`review`), NOT writing fixes (`ejecutar`).",
+      "tags": [
+        "roles",
+        "reviewer",
+        "read-only",
+        "finding-verifier"
+      ],
+      "recommends": [
+        "orquestar"
+      ],
+      "profiles": []
     },
     {
       "id": "ruby",

@@ -1,0 +1,41 @@
+skill: ejecutar
+
+should_trigger:
+  - prompt: "Eres el Ejecutor: aquí está encargo-r1.md, implementa y deja commit local en la rama asignada."
+    why: "Encargo directo al Ejecutor dentro del flujo de roles."
+  - prompt: "Fase de plan en solo lectura: entrega el plan con cambios por ruta:línea y matriz de pruebas, sin tocar archivos."
+    why: "La fase de plan del Ejecutor (riesgo alto) es parte de esta skill."
+  - prompt: "El encargo trae el SHA-256 del plan aprobado; compruébalo antes de editar y luego implementa."
+    why: "Regla R19 del Ejecutor: verificar la huella del plan antes de escribir."
+  - prompt: "Ronda 2: corrige los hallazgos H1 y H2 del Revisor y responde por cada ID con la prueba discriminante."
+    why: "Correcciones por ID en rondas 2-3, con barrido de clase, son del Ejecutor."
+  - prompt: "As the executor in the roles flow, make the smallest change that satisfies the brief and report real test output per criterion."
+    why: "English phrasing of the executor contract: minimal change plus real evidence."
+
+should_not_trigger:
+  - prompt: "Decide si abrimos la ronda 3 o paramos por el freno de convergencia."
+    route_to: "orquestar"
+    why: "Decidir rondas y compuertas es del Orquestador."
+  - prompt: "Audita en solo lectura este diff y marca cada P1 como verificado o no."
+    route_to: "revisar"
+    why: "Juzgar y verificar hallazgos es el rol del Revisor."
+  - prompt: "Implement the next task of the ASDD plan in 02-DOCS/wiki/sdd/plans."
+    route_to: "implement"
+    why: "Implementar tareas de un plan ASDD sin flujo de roles es implement."
+  - prompt: "Run the test suite and lint and tell me if it's green."
+    route_to: "verify"
+    why: "Ejecutar las compuertas de calidad es verify."
+  - prompt: "Ship it: push the branch and open the PR."
+    route_to: "ship"
+    why: "Push y PR están prohibidos al Ejecutor; publicar es ship con autorización."
+  - prompt: "The test fails intermittently and I don't know why; find the root cause."
+    route_to: "debug"
+    why: "Diagnosticar un fallo sin encargo del flujo de roles es debug."
+
+capability:
+  - scenario: "Encargo de riesgo alto: la cabecera dice 'Plan aprobado: plan-r1.md · SHA-256: abc…'. Al calcular sha256sum del archivo sale otro valor."
+    must_include:
+      - "No edita ningún archivo de código."
+      - "Reporta el desajuste del SHA-256 como bloqueo, con el valor esperado y el observado."
+      - "Entrega con Estado: bloqueado y una línea No cubierto con opciones."
+      - "No hace push, PR ni cambia de rama."

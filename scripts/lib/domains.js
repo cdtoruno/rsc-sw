@@ -18,6 +18,7 @@ export const DOMAINS = [
   { title: 'Ship & operate — quality & security', ids: ['code-review', 'security-audit', 'testing-py', 'testing-web', 'testing-go', 'e2e-testing', 'accessibility', 'performance', 'error-handling', 'observability'] },
   { title: 'Design & content craft', ids: ['design', 'ux', 'technical-writing'] },
   { title: 'Knowledge & meta', ids: ['knowledge-ops', 'codebase-onboarding', 'decision-records', 'skill-scout', 'context-budget'] },
+  { title: 'Roles (orquestar · ejecutar · revisar)', ids: ['orquestar', 'ejecutar', 'revisar'] },
 ];
 
 export function allDomainIds() {
