@@ -11,7 +11,7 @@
 //
 // It never downloads code to apply it. Bringing a new version in is a person reading the diff and
 // running --sync on a checkout they cloned themselves (a public skill is untrusted input).
-import { readFileSync, writeFileSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, cpSync, existsSync, realpathSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -89,4 +89,14 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e.message); process.exitCode = 2; });
+// Compared through realpath, not by string (see drift-check.js): a checkout under a path with a
+// space, or reached through a symlink, must still run instead of exiting 0 without doing anything.
+function invokedDirectly() {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) main().catch((e) => { console.error(e.message); process.exitCode = 2; });

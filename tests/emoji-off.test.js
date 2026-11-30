@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { normalizeOnboarding, ONBOARDING_VALUES, scanProject, buildOnboardingPlan, identifyPlan } from '../scripts/lib/onboarding.js';
 import { plain, emojiOff, NO_EMOJI_RULE, noEmojiBody } from '../targets/emoji-policy.mjs';
 import { PROJECT_OPT_OUTS } from '../targets/opt-outs.js';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'scripts/rsc.js');
 const GUARD = join(ROOT, 'targets', 'gitmoji-guard.mjs');
 const START = join(ROOT, 'targets', 'session-start.mjs');

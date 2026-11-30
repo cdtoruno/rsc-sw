@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // E2E defects 7, 8 and 9, reproduced with the exact onboarding the field test ran: a small software
 // project, technical, straight on main, Claude Code. Each assertion is something the fresh install
 // told the person that was not true, or contradicted itself about.
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'scripts/rsc.js');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // E2E defect 5: `purge` said it "Removed" settings files it left behind as `{}` stubs, left empty
@@ -11,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 // what it lists as removed is gone, what it lists as kept is still there, and nothing rsc created and
 // nobody touched survives silently.
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'scripts/rsc.js');
 const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });

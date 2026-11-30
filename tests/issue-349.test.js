@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as sello from '../targets/sello.mjs';
 import { linkedSpecs, asddGate } from '../targets/asdd-gate.mjs';
@@ -176,7 +177,7 @@ test('349 gate checks git -C target instead of workspace branch', () => {
   }) + '\n');
   assert.equal(check(), null);
 });
-const CLI = new URL('../scripts/rsc.js', import.meta.url).pathname;
+const CLI = fileURLToPath(new URL('../scripts/rsc.js', import.meta.url));
 test('349 external CLI branch gate distinguishes denial, allow and environment error', () => {
   const d = repo('main');
   git(d, 'switch', '-qc', 'feat/login');
@@ -591,7 +592,7 @@ test('349 malformed nested repository rules cannot make the hook fail open', () 
   git(d, 'commit', '-qm', 'malformed nested policy');
   git(d, 'switch', '-qc', 'feat/login');
   write(d, 'auth/login.js', 'changed');
-  const guard = new URL('../targets/ship-guard.mjs', import.meta.url).pathname;
+  const guard = fileURLToPath(new URL('../targets/ship-guard.mjs', import.meta.url));
   const result = spawnSync(process.execPath, [guard, d], {
     input: JSON.stringify({
       tool_name: 'Bash',

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { normalizeOnboarding } from '../scripts/lib/onboarding.js';
 import { verifyOnboarding } from '../scripts/lib/onboarding-apply.js';
@@ -13,7 +14,7 @@ import { plain, hasSymbol, stripSymbols } from '../targets/emoji-policy.mjs';
 import { say, setPlainOutput, sparkleGlyphs } from '../scripts/lib/ui.js';
 import { KNOWLEDGE_IMPORT } from '../targets/session-memory-core.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'scripts/rsc.js');
 const GUARD = join(ROOT, 'targets', 'gitmoji-guard.mjs');
 const fresh = (p = 'rsc-emoji-r1-') => mkdtempSync(join(tmpdir(), p));

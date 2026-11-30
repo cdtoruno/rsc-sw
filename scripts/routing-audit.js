@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRanker } from './consult.js';
@@ -160,4 +160,14 @@ async function main() {
   console.log('PASS');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+// Compared through realpath, not by string (see drift-check.js): a checkout under a path with a
+// space, or reached through a symlink, must still run instead of exiting 0 without doing anything.
+function invokedDirectly() {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) main();

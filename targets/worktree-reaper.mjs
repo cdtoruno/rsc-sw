@@ -17,8 +17,9 @@
 // Imported by `.rsc/session-start.mjs` (the sweep) and by `scripts/rsc.js` (`rsc worktrees`), so the
 // rule exists once and both entry points cannot drift apart. Same shape as `sello.mjs`.
 import { readPolicy } from './risk-policy.mjs';
-import { existsSync, realpathSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, chmodSync, copyFileSync } from 'node:fs';
-import { join, resolve, dirname, basename, relative, sep } from 'node:path';
+import { existsSync, realpathSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, chmodSync, copyFileSync, statSync, accessSync, openSync, readSync, closeSync, constants } from 'node:fs';
+import { join, resolve, dirname, basename, relative, sep, delimiter, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // git reports worktree paths with every symlink resolved; callers hand us whatever they were given.
@@ -183,6 +184,56 @@ export function atWorkspaceRoot(p, home) {
   return home.startsWith(ws + sep) && home !== ws;
 }
 
+// GNOME ships a screen reader called `orca` in /usr/bin on most Linux desktops. Running it to ask
+// "are you the worktree manager?" starts the screen reader and answers with a non-zero exit, so every
+// worktree on such a machine looked manager-owned. The executable is therefore identified by reading
+// it, never by running it: only a file carrying all five marks of the GNOME launcher is skipped, a
+// file carrying some of them is ambiguous, and anything this lookup cannot see clearly (a relative or
+// empty PATH entry, an unreadable candidate) is "uncertain" — which keeps the worktree.
+const GNOME_ORCA_MARKS = [
+  /^#![^\n]*python/,
+  /^# Orca$/m,
+  /The Orca Team/,
+  /gi\.require_version\("Atspi"/,
+  /^from orca\.orca_platform import/m,
+];
+
+function head(file) {
+  const fd = openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(4096);
+    return buf.toString('utf8', 0, readSync(fd, buf, 0, buf.length, 0));
+  } finally { closeSync(fd); }
+}
+
+/**
+ * Which `orca` would a POSIX shell run, without running any? `null` when there is none, or only the
+ * GNOME screen reader; `'manager-unknown'` when the answer cannot be established; otherwise the
+ * absolute path of the first candidate that is not the screen reader.
+ */
+export function resolveOrcaCli(env = process.env) {
+  for (const dir of String(env.PATH ?? '').split(delimiter)) {
+    // An empty or relative entry means "the current directory" to the shell: unknowable from here.
+    if (!dir || !isAbsolute(dir)) return 'manager-unknown';
+    const file = join(dir, 'orca');
+    let text;
+    try {
+      if (!statSync(file).isFile()) return 'manager-unknown';
+      accessSync(file, constants.X_OK);
+      text = head(file);
+    } catch (e) {
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') continue;
+      return 'manager-unknown';
+    }
+    const marks = GNOME_ORCA_MARKS.filter((re) => re.test(text)).length;
+    if (marks === GNOME_ORCA_MARKS.length) continue;
+    if (marks > 0) return 'manager-unknown';
+    return file;
+  }
+  // Nothing on PATH, or only the screen reader: no manager to ask.
+  return null;
+}
+
 // External managers own more than Git's directory (setup/teardown hooks, submodules and their
 // registry). A matching branch name never grants us their lifecycle. The committed setting is
 // authoritative even when the manager's executable is absent, e.g. a clone on another machine.
@@ -194,10 +245,14 @@ function orcaOwnership(root, path) {
       if (JSON.parse(readFileSync(manifest, 'utf8'))?.worktreeManager === 'orca') return 'orca';
     } catch { return 'manager-unknown'; }
   }
-  const r = spawnSync('orca', ['worktree', 'current', '--json'], {
+  // Windows resolves PATHEXT itself and has no GNOME reader to collide with: unchanged there.
+  const cli = process.platform === 'win32' ? 'orca' : resolveOrcaCli();
+  if (cli === null || cli === 'manager-unknown') return cli;
+  const r = spawnSync(cli, ['worktree', 'current', '--json'], {
     cwd: path, encoding: 'utf8', windowsHide: true, timeout: 1500, killSignal: 'SIGKILL', maxBuffer: 256 * 1024,
   });
-  if (r.error?.code === 'ENOENT') return null;
+  // Off Windows the path was found on disk, so even ENOENT (a missing interpreter) is uncertainty.
+  if (r.error?.code === 'ENOENT' && cli === 'orca') return null;
   if (r.error || r.status !== 0) return 'manager-unknown';
   try {
     const result = JSON.parse(r.stdout)?.result;
@@ -758,7 +813,15 @@ export function summarize(candidate, root) {
 
 // CLI: `node worktree-reaper.mjs <root> [reap [path]]`. `scripts/rsc.js` is the public entry point;
 // this exists so the materialized copy in .rsc/ is runnable on its own.
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+function invokedDirectly() {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   const root = resolve(process.argv[2] || process.cwd());
   const candidates = classifyWorktrees(root).filter((c) => c.verdict !== 'skip');
   if (process.argv[3] === 'auto') {

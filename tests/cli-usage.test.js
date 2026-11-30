@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // E2E defect 10: `rsc uninstall` with no id printed "Removed: (nothing)" and exited 0, `--help` was
 // swallowed as if it were an id, and `rsc help` was an unknown command. A command that did nothing
 // must not look like one that succeeded, and asking for help must never run the command.
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'scripts/rsc.js');
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
 const fresh = () => mkdtempSync(join(tmpdir(), 'rsc-usage-'));

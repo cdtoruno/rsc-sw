@@ -21,6 +21,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
 import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const tmpSpec = (body) => {
   const d = mkdtempSync(join(tmpdir(), 'rsc-specstatus-'));
@@ -133,7 +134,7 @@ test('the report grows its own edge: the new claim classes are declared unchecke
 // file as fine — syntax is not correctness, and a gate with an inverted counter is the decorative
 // gate with extra steps.
 
-const CLI = new URL('../scripts/spec-gate.js', import.meta.url).pathname;
+const CLI = fileURLToPath(new URL('../scripts/spec-gate.js', import.meta.url));
 const run = (args) => {
   const r = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
@@ -224,6 +225,6 @@ test('every run declares what it does not check', () => {
 });
 
 test('the worktree directory is ignored — isolated work must not show up as untracked content', () => {
-  const gi = readFileSync(new URL('../.gitignore', import.meta.url).pathname, 'utf8');
+  const gi = readFileSync(fileURLToPath(new URL('../.gitignore', import.meta.url)), 'utf8');
   assert.match(gi, /^\.worktrees\/$/m);
 });

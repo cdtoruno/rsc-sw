@@ -1056,7 +1056,27 @@ function gitExcludeFile(cwd) {
   return value ? resolve(cwd, value) : null;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compared through realpath, not by string (see drift-check.js): a checkout under a path with a
+// space, or reached through a symlink, must still run instead of exiting 0 without doing anything.
+function invokedDirectly() {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   const ids = process.argv.slice(2);
-  applyInstall({ skillIds: ids, target: 'claude' }).then(() => console.log('installed', ids.join(', ')));
+  // Every id is checked before anything touches the disk: a typo must not leave a half install.
+  const unknown = ids.filter((id) => !/^[a-z0-9][a-z0-9._-]*$/.test(id) || !existsSync(join(ROOT, 'skills', id, 'SKILL.md')));
+  if (!ids.length) {
+    console.error('usage: rsc-install <skill-id> [<skill-id> ...]');
+    process.exitCode = 2;
+  } else if (unknown.length) {
+    console.error(`RSC_UNKNOWN_SKILL ${unknown.join(', ')}: not in this catalog; nothing was installed.`);
+    process.exitCode = 2;
+  } else {
+    applyInstall({ skillIds: ids, target: 'claude' }).then(() => console.log('installed', ids.join(', ')));
+  }
 }
