@@ -22,9 +22,9 @@ function repo() {
 
 const fixture = (target) => JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'memory', `${target}-session-start.json`), 'utf8'));
 
-test('five local adapters translate their versioned start fixture to native bounded context', () => {
+test('the three local adapters translate their versioned start fixture to native bounded context', () => {
   assert.equal(typeof adapters.handleLifecycle, 'function');
-  for (const target of ['claude', 'codex', 'cursor', 'gemini', 'opencode']) {
+  for (const target of ['claude', 'codex', 'gemini']) {
     const cwd = repo();
     adapters.handleLifecycle({ target: 'claude', event: 'start', native: { session_id: `source-${target}`, cwd }, cwd });
     writeFileSync(join(cwd, 'file.txt'), `${target}\n`);
@@ -59,13 +59,17 @@ test('a later boundary without metrics does not erase an observed metric', () =>
   assert.equal(later.capture.record.toolCalls, 3);
 });
 
-test('disabled memory and Cursor background agents produce zero context and zero writes', () => {
+test('disabled memory and cloud agents produce zero context and zero writes', () => {
   const cwd = repo();
   const off = adapters.handleLifecycle({ target: 'claude', event: 'start', native: { session_id: 'off', cwd }, cwd, settings: { enabled: false } });
   assert.deepEqual(off.output, {});
   assert.equal(off.capture, null);
 
-  const cloud = adapters.handleLifecycle({ target: 'cursor', event: 'start', native: { session_id: 'cloud', is_background_agent: true }, cwd });
+  const before = process.env.CODEX_CLOUD_AGENT;
+  process.env.CODEX_CLOUD_AGENT = '1';
+  let cloud;
+  try { cloud = adapters.handleLifecycle({ target: 'codex', event: 'start', native: { session_id: 'cloud' }, cwd }); }
+  finally { if (before === undefined) delete process.env.CODEX_CLOUD_AGENT; else process.env.CODEX_CLOUD_AGENT = before; }
   assert.deepEqual(cloud.output, {});
   assert.equal(cloud.remote, true);
   assert.equal(cloud.capture, null);
@@ -78,7 +82,7 @@ test('adapter failures are fail-open and never block the host session', () => {
 });
 
 test('the command adapter consumes native stdin and emits only target-native JSON', () => {
-  for (const target of ['claude', 'codex', 'cursor', 'gemini', 'opencode']) {
+  for (const target of ['claude', 'codex', 'gemini']) {
     const cwd = repo();
     adapters.handleLifecycle({ target: 'claude', event: 'start', native: { session_id: `seed-${target}`, cwd }, cwd });
     writeFileSync(join(cwd, 'file.txt'), 'changed\n');

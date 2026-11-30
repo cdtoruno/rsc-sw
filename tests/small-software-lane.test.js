@@ -45,10 +45,23 @@ test('lane01 · a small software project gets the lanes: full suggest body, per-
   assert.match(gate, /FTD/);
 });
 
-test('lane02 · an operations project keeps the light layer: no lane gate, no nudge', { timeout: 300000 }, () => {
-  const cwd = onboarded({ kind: 'operations' });
-  assert.deepEqual(wired(cwd, 'UserPromptSubmit').filter((h) => h === 'userprompt-gate'), []);
-  assert.ok(!wired(cwd, 'PostToolUse').includes('ftd-nudge'));
+// Upstream kept a light layer for operations projects. rsc-sw is software-only (D5): any other kind is
+// refused before a single file is written, with the reason, and without asking another question.
+test('lane02 · a non-software project kind is refused before anything is written', { timeout: 300000 }, () => {
+  for (const kind of ['operations', 'research', 'content', 'mixed']) {
+    const cwd = mkdtempSync(join(tmpdir(), 'rsc-lane-kind-'));
+    execFileSync('git', ['init', '-q'], { cwd });
+    const out = run(cwd, ['onboard', '--target', 'claude', '--technical-level', 'technical', '--project-kind', kind, '--goal', 'x']);
+    assert.equal(out.status, 2, kind);
+    assert.match(out.stderr, /^RSC_ONBOARDING_INVALID: invalid project-kind: rsc-sw is for software projects only/m, kind);
+    assert.doesNotMatch(out.stdout + out.stderr, /RSC_ONBOARDING_REQUIRED|RSC_ONBOARDING_PLAN/, kind);
+    assert.ok(!existsSync(join(cwd, '.rsc')) && !existsSync(join(cwd, '.rsc.json')), `${kind}: nothing written`);
+  }
+  // No kind at all is not a missing answer: it is software.
+  const cwd = mkdtempSync(join(tmpdir(), 'rsc-lane-kind-'));
+  execFileSync('git', ['init', '-q'], { cwd });
+  const out = run(cwd, ['onboard', '--target', 'claude', '--technical-level', 'technical', '--software-scope', 'small', '--goal', 'x']);
+  assert.match(out.stdout, /^Project: software \(small\)$/m, out.stderr);
 });
 
 test('lane03 · the nudge fires once, on the first code edit of a session with no feature document', () => {

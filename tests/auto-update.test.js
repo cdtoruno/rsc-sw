@@ -153,14 +153,15 @@ test('as a session-start hook it answers in each assistant’s own shape', () =>
   const codex = JSON.parse(runModule(project('2.1.0', { optOut: true }), ['hook', 'codex'], '2.1.1'));
   assert.equal(codex.hookSpecificOutput.hookEventName, 'SessionStart');
   assert.match(codex.hookSpecificOutput.additionalContext, /update available/);
-  const cursor = JSON.parse(runModule(project('2.1.0', { optOut: true }), ['hook', 'cursor'], '2.1.1'));
-  assert.match(cursor.additional_context, /update available/);
+  const gemini = JSON.parse(runModule(project('2.1.0', { optOut: true }), ['hook', 'gemini'], '2.1.1'));
+  assert.equal(gemini.hookSpecificOutput.hookEventName, 'SessionStart');
+  assert.match(gemini.hookSpecificOutput.additionalContext, /update available/);
   assert.deepEqual(JSON.parse(runModule(project('2.1.0'), ['hook', 'gemini'], '2.1.0')), {}, 'nothing to say → empty object');
 });
 
-test('wiring: Codex, Gemini and Cursor get a session-start hook beside whatever is there', async () => {
+test('wiring: Codex and Gemini get a session-start hook beside whatever is there', async () => {
   const { wireUpdate, unwireUpdate } = await import('../targets/update-wiring.js');
-  for (const [target, file, event] of [['codex', '.codex/hooks.json', 'SessionStart'], ['gemini', '.gemini/settings.json', 'SessionStart'], ['cursor', '.cursor/hooks.json', 'sessionStart']]) {
+  for (const [target, file, event] of [['codex', '.codex/hooks.json', 'SessionStart'], ['gemini', '.gemini/settings.json', 'SessionStart']]) {
     const cwd = mkdtempSync(join(tmpdir(), `rsc-wire-${target}-`));
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), JSON.stringify({ hooks: { [event]: [{ hooks: [{ type: 'command', command: 'node mine.mjs' }] }] } }));
@@ -178,38 +179,15 @@ test('wiring: Codex, Gemini and Cursor get a session-start hook beside whatever 
 
 test('wiring: an assistant with no hook still gets the module the agent is told to run', async () => {
   const { wireUpdate } = await import('../targets/update-wiring.js');
-  const cwd = mkdtempSync(join(tmpdir(), 'rsc-wire-aider-'));
-  assert.equal(wireUpdate('aider', cwd).mode, 'agent');
+  const cwd = mkdtempSync(join(tmpdir(), 'rsc-wire-antigravity-'));
+  assert.equal(wireUpdate('antigravity', cwd).mode, 'agent');
   assert.ok(existsSync(join(cwd, '.rsc', 'auto-update.mjs')));
   assert.equal(wireUpdate('claude', cwd).mode, 'hook');
 });
 
-// OpenCode's first call is its title generator: a notice handed over only once never reached the
-// agent (seen with OpenCode 1.18.34). So every call carries it, and says to mention it once.
-test('OpenCode: the plugin hands the notice to every call, checked once, said once', async () => {
-  const { wireUpdate } = await import('../targets/update-wiring.js');
-  const p = project('2.1.0', { optOut: true });
-  wireUpdate('opencode', p.root);
-  const saved = { ...process.env };
-  Object.assign(process.env, { RSC_NO_UPDATE_CHECK: '', RSC_LATEST_JSON: '', RSC_LATEST: '2.1.1' });
-  try {
-    const { RscUpdatePlugin } = await import(join(p.root, '.opencode', 'plugins', 'rsc-update.js'));
-    const hooks = await RscUpdatePlugin({ directory: p.root });
-    const first = { system: ['base'] };
-    await hooks['experimental.chat.system.transform']({}, first);
-    assert.match(first.system[1], /update available/);
-    assert.match(first.system[1], /only in your first reply/);
-    const second = { system: ['base'] };
-    await hooks['experimental.chat.system.transform']({}, second);
-    assert.equal(second.system[1], first.system[1], 'the agent call after the title call still gets it');
-  } finally {
-    process.env = saved;
-  }
-});
-
 test('the rules file of an assistant without hooks tells the agent to run the module', async () => {
   const { applyInstall } = await import('../scripts/install-apply.js');
-  for (const [target, file] of [['aider', 'CONVENTIONS.md'], ['windsurf', '.windsurf/rules/rsc-suggest.md']]) {
+  for (const [target, file] of [['antigravity', 'GEMINI.md']]) {
     const cwd = mkdtempSync(join(tmpdir(), `rsc-rules-${target}-`));
     await applyInstall({ skillIds: ['suggest'], target, cwd });
     assert.ok(existsSync(join(cwd, '.rsc', 'auto-update.mjs')), `${target}: the module is there to run`);

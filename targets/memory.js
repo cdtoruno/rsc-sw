@@ -1,6 +1,6 @@
 import { ensureClaudeBootstrap, claudeLifecycleCommand, pruneClaudeBootstrap } from './claude-lifecycle.js';
 import {
-  appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync,
+  appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -9,26 +9,17 @@ export { handleLifecycle, contextFromNativeOutput } from './session-memory-adapt
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const NEEDLE = '.rsc/session-memory-adapter.mjs';
-const PLUGIN_MARKER = 'rsc-memory:managed';
 
 export const MEMORY_TARGETS = Object.freeze({
   claude: 'full',
   codex: 'full',
-  deepseek: 'full',
-  // Cursor documents sessionStart as fire-and-forget. Its best-effort hook is useful,
-  // but only the always-on rule can make the read-before-action obligation explicit.
-  cursor: 'assisted',
   gemini: 'full',
-  opencode: 'full',
 });
 
 const CONFIG = Object.freeze({
   claude: '.claude/settings.local.json',
   codex: '.codex/hooks.json',
-  deepseek: '.dsh/hooks.json',
-  cursor: '.cursor/hooks.json',
   gemini: '.gemini/settings.json',
-  opencode: '.opencode/plugins/rsc-memory.js',
 });
 
 export const memoryModeFor = (target) => MEMORY_TARGETS[target] || 'unsupported';
@@ -103,21 +94,11 @@ const nestedEvents = {
     ['PostToolUse', 'edit', 'apply_patch|Edit|Write'], ['PostToolUse', 'boundary', 'Bash'],
     ['Stop', 'turn'], ['PreCompact', 'compact'], ['SessionEnd', 'end'],
   ],
-  // DeepSeek Harness runs Codex-format hooks through rsc's bridge: only these five points exist there.
-  deepseek: [
-    ['SessionStart', 'start'], ['UserPromptSubmit', 'request'],
-    ['PostToolUse', 'edit', 'edit|write|str_replace_editor'], ['PostToolUse', 'boundary', 'bash'], ['Stop', 'turn'],
-  ],
   gemini: [
     ['SessionStart', 'start'], ['BeforeAgent', 'request'], ['AfterTool', 'edit', 'write_file|replace'],
     ['AfterTool', 'boundary', 'run_shell_command'], ['AfterAgent', 'turn'], ['PreCompress', 'compact'], ['SessionEnd', 'end'],
   ],
 };
-
-const cursorEvents = [
-  ['sessionStart', 'start'], ['beforeSubmitPrompt', 'request'], ['afterFileEdit', 'edit'],
-  ['afterShellExecution', 'boundary'], ['afterAgentResponse', 'turn'], ['preCompact', 'compact'], ['sessionEnd', 'end'],
-];
 
 function stripManaged(config) {
   if (!validHookConfig(config) || !config.hooks) return config;
@@ -132,20 +113,9 @@ function stripManaged(config) {
 function writeJsonWiring(target, path, config) {
   stripManaged(config);
   config.hooks ||= {};
-  if (target === 'cursor') {
-    config.version ||= 1;
-    for (const [event, operation] of cursorEvents) {
-      config.hooks[event] ||= [];
-      const entry = handler(target, operation);
-      delete entry.type;
-      delete entry.timeout;
-      config.hooks[event].push(entry);
-    }
-  } else {
-    for (const [event, operation, matcher] of nestedEvents[target]) {
-      config.hooks[event] ||= [];
-      config.hooks[event].push({ ...(matcher ? { matcher } : {}), hooks: [handler(target, operation)] });
-    }
+  for (const [event, operation, matcher] of nestedEvents[target]) {
+    config.hooks[event] ||= [];
+    config.hooks[event].push({ ...(matcher ? { matcher } : {}), hooks: [handler(target, operation)] });
   }
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
@@ -161,9 +131,7 @@ function commonPaths(cwd) {
 
 export function memoryManagedPaths(target, cwd = process.cwd()) {
   if (!MEMORY_TARGETS[target]) return [];
-  const paths = [...commonPaths(cwd), join(cwd, ...CONFIG[target].split('/'))];
-  if (target === 'cursor') paths.push(join(cwd, '.cursor', 'rules', 'rsc-memory.mdc'));
-  return paths;
+  return [...commonPaths(cwd), join(cwd, ...CONFIG[target].split('/'))];
 }
 
 export function wireMemory(target, cwd = process.cwd()) {
@@ -175,16 +143,8 @@ export function wireMemory(target, cwd = process.cwd()) {
   }
   const configPath = join(cwd, ...CONFIG[target].split('/'));
   if (tracked(cwd, configPath)) return { mode: 'degraded', reason: 'config-tracked', paths: [] };
-  const config = target === 'opencode' ? null : readConfig(configPath);
-  if (target !== 'opencode' && !validHookConfig(config)) return { mode: 'degraded', reason: 'config-invalid', paths: [] };
-  if (target === 'opencode' && existsSync(configPath) && !readFileSync(configPath, 'utf8').includes(PLUGIN_MARKER)) {
-    return { mode: 'degraded', reason: 'plugin-collision', paths: [] };
-  }
-  const assistedRule = join(cwd, '.cursor', 'rules', 'rsc-memory.mdc');
-  if (target === 'cursor' && tracked(cwd, assistedRule)) return { mode: 'degraded', reason: 'rule-tracked', paths: [] };
-  if (target === 'cursor' && existsSync(assistedRule) && !readFileSync(assistedRule, 'utf8').includes('rsc-memory:managed')) {
-    return { mode: 'degraded', reason: 'rule-collision', paths: [] };
-  }
+  const config = readConfig(configPath);
+  if (!validHookConfig(config)) return { mode: 'degraded', reason: 'config-invalid', paths: [] };
 
   if (target === 'claude') ensureClaudeBootstrap(cwd);
 
@@ -193,21 +153,12 @@ export function wireMemory(target, cwd = process.cwd()) {
   copyFileSync(join(HERE, 'session-memory-core.mjs'), core);
   copyFileSync(join(HERE, 'session-memory-adapter.mjs'), adapter);
   copyFileSync(join(HERE, 'session-memory.mjs'), cli);
-  if (target === 'opencode') {
-    mkdirSync(dirname(configPath), { recursive: true });
-    copyFileSync(join(HERE, 'opencode-memory-plugin.js'), configPath);
-  } else {
-    writeJsonWiring(target, configPath, config);
-  }
-  if (target === 'cursor') {
-    mkdirSync(dirname(assistedRule), { recursive: true });
-    writeFileSync(assistedRule, `---\ndescription: Read rsc local continuation before the first action in a new desktop session.\nalwaysApply: true\n---\n<!-- rsc-memory:managed -->\nOn the first turn of a local desktop session, run \`node .rsc/session-memory.mjs resume\` and read its \`context\` field before acting. Skip this rule for background or cloud agents.\n`);
-  }
+  writeJsonWiring(target, configPath, config);
   const paths = memoryManagedPaths(target, cwd);
   for (const path of paths) exclude(cwd, path);
   return {
     mode,
-    reason: target === 'codex' ? 'hook-trust-required' : target === 'cursor' ? 'start-hook-fire-and-forget' : 'wired',
+    reason: target === 'codex' ? 'hook-trust-required' : 'wired',
     paths,
   };
 }
@@ -226,14 +177,9 @@ export function inspectMemoryWiring(target, cwd = process.cwd(), recorded = null
   }
   const paths = recorded?.paths?.length ? recorded.paths : memoryManagedPaths(target, cwd);
   const configPath = join(cwd, ...CONFIG[target].split('/'));
-  const cursorRule = join(cwd, '.cursor', 'rules', 'rsc-memory.mdc');
   const missing = paths.filter((path) => {
     if (!existsSync(path)) return true;
-    if (path === configPath) {
-      const body = readFileSync(path, 'utf8').replaceAll('\\', '/');
-      return target === 'opencode' ? !body.includes(PLUGIN_MARKER) : !body.includes(NEEDLE);
-    }
-    if (target === 'cursor' && path === cursorRule) return !readFileSync(path, 'utf8').includes(PLUGIN_MARKER);
+    if (path === configPath) return !readFileSync(path, 'utf8').replaceAll('\\', '/').includes(NEEDLE);
     return false;
   });
   const trackedPaths = paths.filter((path) => tracked(cwd, path));
@@ -257,17 +203,9 @@ export function unwireMemory(target, cwd = process.cwd()) {
   if (!MEMORY_TARGETS[target]) return [];
   const path = join(cwd, ...CONFIG[target].split('/'));
   const touched = [];
-  if (target === 'opencode') {
-    if (existsSync(path) && readFileSync(path, 'utf8').includes(PLUGIN_MARKER)) { rmSync(path, { force: true }); touched.push(path); }
-  } else {
-    const raw = existsSync(path) ? readFileSync(path, 'utf8') : '';
-    const config = raw.replaceAll('\\\\', '/').includes(NEEDLE) ? readConfig(path) : null;
-    if (config) { stripManaged(config); writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`); touched.push(path); }
-  }
-  if (target === 'cursor') {
-    const rule = join(cwd, '.cursor', 'rules', 'rsc-memory.mdc');
-    if (existsSync(rule) && readFileSync(rule, 'utf8').includes('rsc-memory:managed')) { rmSync(rule, { force: true }); touched.push(rule); }
-  }
+  const raw = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const config = raw.replaceAll('\\\\', '/').includes(NEEDLE) ? readConfig(path) : null;
+  if (config) { stripManaged(config); writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`); touched.push(path); }
   if (target === 'claude') pruneClaudeBootstrap(cwd);
   return touched;
 }
@@ -278,11 +216,7 @@ export function memoryArtifactsPresent(target, cwd = process.cwd()) {
   const config = join(cwd, ...CONFIG[target].split('/'));
   if (existsSync(config)) {
     const body = readFileSync(config, 'utf8').replaceAll('\\\\', '/');
-    if (body.includes(NEEDLE) || body.includes(PLUGIN_MARKER)) out.push(config);
-  }
-  if (target === 'cursor') {
-    const rule = join(cwd, '.cursor', 'rules', 'rsc-memory.mdc');
-    if (existsSync(rule) && readFileSync(rule, 'utf8').includes('rsc-memory:managed')) out.push(rule);
+    if (body.includes(NEEDLE)) out.push(config);
   }
   return out;
 }

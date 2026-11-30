@@ -108,7 +108,7 @@ test('attr 5: inheritance reads an install, then a declared clone, and never a b
 
 test('attr 6: the recovery command repeats the accepted choice explicitly', async () => {
   const cwd = fresh();
-  const plan = buildOnboardingPlan(normalizeOnboarding({ technicalLevel: 'technical', projectKind: 'operations', goal: 'Ops', targets: ['codex'], aiAttribution: 'off' }), scanProject(cwd));
+  const plan = buildOnboardingPlan(normalizeOnboarding({ technicalLevel: 'technical', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'], aiAttribution: 'off' }), scanProject(cwd));
   await assert.rejects(applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan), apply: async () => { throw new Error('disk full'); } }),
     /Recover with: .*--ai-attribution off/);
 });

@@ -2,7 +2,6 @@ import { existsSync, lstatSync, statSync, mkdirSync, rmSync, symlinkSync, cpSync
 import { join, dirname, relative } from 'node:path';
 import { homedir } from 'node:os';
 import * as claudeAdapter from './claude.js';
-import * as cursorAdapter from './cursor.js';
 import * as mdAdapter from './_md-block.js';
 import { readManifest } from '../scripts/lib/manifest-file.js';
 
@@ -34,61 +33,27 @@ export function linkOrCopy(fromDir, toPath) {
 
 // One row per assistant. `root` is where its skill folder lives (relative to the
 // project), `hook` is the file that gets the always-on suggest block, `adapter`
-// picks how skills + hook are written. `skillExt` (cursor only) means each skill
-// is a single converted file, not a linked directory.
+// picks how skills + hook are written. rsc-sw supports four assistants only.
 const SPEC = {
   // JSON-hook + linked skill dirs
   claude: { root: '.claude/skills', hook: '.claude/settings.json', adapter: 'claude' },
-  // Converted .mdc rules
-  cursor: { root: '.cursor/rules', hook: '.cursor/rules/rsc-suggest.mdc', adapter: 'cursor', skillExt: '.mdc' },
-  // AGENTS.md family — all read the same root AGENTS.md
+  // AGENTS.md
   codex: { root: '.codex/rsc', hook: 'AGENTS.md', adapter: 'md' },
-  opencode: { root: '.opencode/rsc', hook: 'AGENTS.md', adapter: 'md' },
-  // DeepSeek Harness discovers <root>/.dsh/skills/<name>/SKILL.md natively.
-  deepseek: { root: '.dsh/skills', hook: 'AGENTS.md', adapter: 'md' },
-  // Pi discovers skills natively; targetPaths follows its context-file precedence.
-  pi: { root: '.pi/skills', hook: 'AGENTS.md', adapter: 'md' },
-  amp: { root: '.amp/rsc', hook: 'AGENTS.md', adapter: 'md' },
-  jules: { root: '.jules/rsc', hook: 'AGENTS.md', adapter: 'md' },
-  zed: { root: '.zed/rsc', hook: 'AGENTS.md', adapter: 'md' },
   // Own markdown instructions/rules file
   gemini: { root: '.gemini/rsc', hook: 'GEMINI.md', adapter: 'md' },
   // Antigravity (`agy`) discovers workspace skills in .agents/skills/ and reads GEMINI.md.
   antigravity: { root: '.agents/skills', hook: 'GEMINI.md', adapter: 'md' },
-  copilot: { root: '.github/rsc', hook: '.github/copilot-instructions.md', adapter: 'md' },
-  windsurf: { root: '.windsurf/rsc', hook: '.windsurf/rules/rsc-suggest.md', adapter: 'md' },
-  cline: { root: '.clinerules/rsc', hook: '.clinerules/rsc-suggest.md', adapter: 'md' },
-  roo: { root: '.roo/rsc', hook: '.roo/rules/rsc-suggest.md', adapter: 'md' },
-  continue: { root: '.continue/rsc', hook: '.continue/rules/rsc-suggest.md', adapter: 'md' },
-  junie: { root: '.junie/rsc', hook: '.junie/guidelines.md', adapter: 'md' },
-  kiro: { root: '.kiro/rsc', hook: '.kiro/steering/rsc-suggest.md', adapter: 'md' },
-  aider: { root: '.aider/rsc', hook: 'CONVENTIONS.md', adapter: 'md' },
 };
 
-const ADAPTER = { claude: claudeAdapter, cursor: cursorAdapter, md: mdAdapter };
+const ADAPTER = { claude: claudeAdapter, md: mdAdapter };
 
 // Wizard multi-select list, in "most famous first" order. label/hint are display
 // only; detectTarget just pre-marks the one found in the folder.
 export const TARGETS = [
   { id: 'claude', label: 'Claude Code', hint: '.claude/skills/' },
   { id: 'codex', label: 'Codex CLI', hint: 'AGENTS.md' },
-  { id: 'copilot', label: 'GitHub Copilot', hint: '.github/copilot-instructions.md' },
-  { id: 'cursor', label: 'Cursor', hint: '.cursor/rules/' },
   { id: 'gemini', label: 'Gemini CLI', hint: 'GEMINI.md' },
-  { id: 'windsurf', label: 'Windsurf', hint: '.windsurf/rules/' },
-  { id: 'cline', label: 'Cline', hint: '.clinerules/' },
   { id: 'antigravity', label: 'Antigravity', hint: '.agents/skills/ + GEMINI.md' },
-  { id: 'zed', label: 'Zed', hint: 'AGENTS.md' },
-  { id: 'continue', label: 'Continue', hint: '.continue/rules/' },
-  { id: 'roo', label: 'Roo Code', hint: '.roo/rules/' },
-  { id: 'amp', label: 'Amp', hint: 'AGENTS.md' },
-  { id: 'opencode', label: 'opencode', hint: 'AGENTS.md' },
-  { id: 'deepseek', label: 'DeepSeek Harness', hint: '.dsh/skills/' },
-  { id: 'pi', label: 'Pi', hint: '.pi/skills/' },
-  { id: 'jules', label: 'Jules', hint: 'AGENTS.md' },
-  { id: 'junie', label: 'JetBrains Junie', hint: '.junie/guidelines.md' },
-  { id: 'kiro', label: 'Kiro', hint: '.kiro/steering/' },
-  { id: 'aider', label: 'Aider', hint: 'CONVENTIONS.md' },
 ];
 
 // Which assistants are actually installed here, read from the state file each one
@@ -116,21 +81,7 @@ export function installedTargets(cwd = process.cwd()) {
 // detection the moment it ran once.
 export function detectTarget(cwd = process.cwd()) {
   const has = (p) => existsSync(join(cwd, p));
-  if (has('.cursor')) return 'cursor';
-  if (has('.windsurf')) return 'windsurf';
-  if (has('.clinerules')) return 'cline';
-  if (has('.roo')) return 'roo';
-  if (has('.continue')) return 'continue';
-  if (has('.junie')) return 'junie';
-  if (has('.kiro')) return 'kiro';
-  if (has('.zed')) return 'zed';
-  if (has('.opencode')) return 'opencode';
-  if (has('.dsh')) return 'deepseek';
-  if (has('.pi')) return 'pi';
-  if (has('.amp')) return 'amp';
-  if (has('.jules')) return 'jules';
   if (has('.antigravity')) return 'antigravity';
-  if (has(join('.github', 'copilot-instructions.md'))) return 'copilot';
   if (has('.claude') || has('CLAUDE.md')) return 'claude';
   if (has('.codex')) return 'codex';
   // After codex: Codex also reads .agents/skills, and its own .codex/ is the stronger signal.
@@ -163,41 +114,23 @@ export function resolveTargets({ cwd = process.cwd(), flagValue } = {}) {
   return { ids: [detectTarget(cwd)], ambiguous: null, source: 'heuristic' };
 }
 
-// Pi loads only the first readable context file in a directory. Creating AGENTS.md
-// beside an existing CLAUDE.md would hide the user's instructions; an override
-// would hide a block written into AGENTS.md. Match the native loader's order.
+// Two targets can share one hook file (gemini and antigravity both write GEMINI.md); identity, not
+// spelling, says whether they do.
 function fileIdentity(file) {
   try { const { dev, ino } = statSync(file); return `${dev}:${ino}`; }
   catch { return file; }
 }
 
-function piContextFiles(cwd) {
-  const seen = new Set();
-  return ['AGENTS.override.md', 'AGENTS.md', 'AGENTS.MD', 'CLAUDE.md', 'CLAUDE.MD']
-    .map((name) => join(cwd, name)).filter((file) => {
-    try {
-      if (!statSync(file).isFile()) return false;
-      readFileSync(file, 'utf8');
-      const identity = fileIdentity(file);
-      if (seen.has(identity)) return false;
-      seen.add(identity);
-      return true;
-    } catch { return false; } // Pi skips unreadable and non-file candidates too.
-  });
-}
-
 export function targetPaths(target, home = homedir(), cwd = process.cwd()) {
   const s = SPEC[target];
-  if (!s) throw new Error(`unknown target ${target}`);
+  if (!s) throw new Error(`unknown target ${target}: rsc-sw supports ${Object.keys(SPEC).join(', ')}`);
   const rootAbs = join(cwd, ...s.root.split('/'));
-  const contextFiles = target === 'pi' ? piContextFiles(cwd) : null;
   return {
     root: rootAbs,
     projectRoot: cwd,
-    skillDir: (id) => (s.skillExt ? join(rootAbs, `${id}${s.skillExt}`) : join(rootAbs, id)),
+    skillDir: (id) => join(rootAbs, id),
     stateFile: join(rootAbs, '.rsc-state.json'),
-    hookTarget: contextFiles ? contextFiles[0] || join(cwd, 'AGENTS.md') : join(cwd, ...s.hook.split('/')),
-    ...(contextFiles ? { contextFiles } : {}),
+    hookTarget: join(cwd, ...s.hook.split('/')),
   };
 }
 
@@ -206,14 +139,6 @@ export function writeSkill(target, id, fromDir, toPath) {
 }
 
 export function wireHook(target, paths, sourceMd, policy) {
-  if (target === 'pi') {
-    // Sync migrates Pi's block when native precedence changes. Keep any old
-    // location still used by another target; the installer backs these up first.
-    const shared = sharedHookFiles(target, paths.projectRoot);
-    for (const file of paths.contextFiles || []) {
-      if (fileIdentity(file) !== fileIdentity(paths.hookTarget) && !shared.has(fileIdentity(file))) mdAdapter.unwireHook({ ...paths, hookTarget: file });
-    }
-  }
   return ADAPTER[SPEC[target].adapter].wireHook(paths, sourceMd, policy);
 }
 
@@ -223,15 +148,13 @@ function sharedHookFiles(target, cwd) {
 }
 
 // Inverse of wireHook — remove rsc's always-on surface for a target (settings.json
-// hook entries / AGENTS-block / cursor rule file). Returns the paths it touched.
+// hook entries / AGENTS-block). Returns the paths it touched.
 export function unwireHook(target, paths) {
-  // AGENTS.md is shared by several targets. Removing one install must not remove
+  // A hook file can be shared (GEMINI.md: gemini and antigravity). Removing one install must not remove
   // the always-on instructions of another install that still reads this file.
   const shared = sharedHookFiles(target, paths.projectRoot);
   const adapter = ADAPTER[SPEC[target].adapter];
-  // A new override can change Pi's selected context since installation. Remove
-  // its marked blocks from previous context files too; never the user's prose.
-  const files = target === 'pi' ? piContextFiles(paths.projectRoot) : [paths.hookTarget];
+  const files = [paths.hookTarget];
   return files.filter((file) => !shared.has(fileIdentity(file))).flatMap((file) =>
     adapter.unwireHook ? adapter.unwireHook({ ...paths, hookTarget: file }) : []);
 }

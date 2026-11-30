@@ -14,7 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'rsc.js');
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', input: '' });
 const ARGS = ['onboard', '--target', 'claude', '--technical-level', 'non-technical',
-  '--accompaniment', 'L3', '--project-kind', 'operations', '--goal', 'Llevar la facturación'];
+  '--accompaniment', 'L3', '--project-kind', 'software', '--software-scope', 'small', '--goal', 'Llevar la facturación'];
 const planIdOf = (out) => /--accept-plan ([a-f0-9]{64})/.exec(out.stdout)?.[1];
 const OWN = '---\nname: review\ndescription: La revisión de facturas de esta gestoría.\n---\n# Nuestra revisión\n';
 function project({ own = true } = {}) {

@@ -12,7 +12,8 @@ import { managedPathsForInstall } from '../install-apply.js';
 export const ONBOARDING_SCHEMA_VERSION = 1;
 export const ONBOARDING_VALUES = Object.freeze({
   technicalLevel: ['non-technical', 'mixed', 'technical'],
-  projectKind: ['software', 'operations', 'research', 'content', 'mixed'],
+  // rsc-sw is for software projects only: `software` is the one kind, and the default.
+  projectKind: ['software'],
   softwareScope: ['small', 'growing', 'complex'],
   // How code changes land: straight on the default branch, or on branches closed with a pull request.
   workflow: ['main', 'branches'],
@@ -40,6 +41,14 @@ const oneOf = (field, value, values) => {
   if (!values.includes(value)) throw new Error(`invalid ${field}: expected ${values.join('|')}`);
   return value;
 };
+/** Absent → `software`; any other kind is refused, because rsc-sw only equips software projects. */
+export function softwareProjectKind(value) {
+  const kind = clean(value).toLowerCase() || 'software';
+  if (!ONBOARDING_VALUES.projectKind.includes(kind)) {
+    throw new Error(`invalid project-kind: rsc-sw is for software projects only (got ${JSON.stringify(kind.slice(0, 40))}; expected software)`);
+  }
+  return kind;
+}
 
 /** The workflow to recommend at install: branches + PR only for complex code. */
 export const recommendedWorkflow = (softwareScope) => (softwareScope === 'complex' ? 'branches' : 'main');
@@ -51,7 +60,7 @@ export function normalizeOnboarding(raw = {}) {
   // `accompaniment` is retired: `technical_level` alone sets the register (technical, or with
   // analogies). Old scripts still send it, so it is ignored here — not validated, not recorded, and
   // therefore not part of the plan id either.
-  const projectKind = oneOf('project-kind', clean(raw.projectKind).toLowerCase(), ONBOARDING_VALUES.projectKind);
+  const projectKind = softwareProjectKind(raw.projectKind);
   const goal = clean(raw.goal).replace(/\s+/g, ' ');
   if (!goal) throw new Error('invalid goal: a concrete goal is required');
   const targets = [...new Set((Array.isArray(raw.targets) ? raw.targets : clean(raw.targets).split(','))
@@ -464,7 +473,7 @@ export function recommendDeferredComponents(acceptedPlan, currentEvidence) {
     : `The project added software manifest evidence: ${addedManifests.join(', ')}.`;
   const suggestedRecord = {
     ...acceptedPlan.record,
-    projectKind: ['software', 'mixed'].includes(acceptedPlan.record.projectKind) ? acceptedPlan.record.projectKind : 'mixed',
+    projectKind: 'software',
     softwareScope: 'growing',
   };
   const matches = (rule) => {
@@ -488,9 +497,9 @@ export function recommendDeferredComponents(acceptedPlan, currentEvidence) {
 export function missingOnboardingFields(raw = {}) {
   const missing = [];
   if (!clean(raw.technicalLevel)) missing.push('technical-level');
-  if (!clean(raw.projectKind)) missing.push('project-kind');
   if (!clean(raw.goal)) missing.push('goal');
-  const kind = clean(raw.projectKind).toLowerCase();
+  // No kind is not a missing answer: rsc-sw is for software, so it reads as `software`.
+  const kind = clean(raw.projectKind).toLowerCase() || 'software';
   if ((kind === 'software' || kind === 'mixed') && !clean(raw.softwareScope)) missing.push('software-scope');
   if (!(Array.isArray(raw.targets) ? raw.targets.length : clean(raw.targets))) missing.push('target');
   return missing;

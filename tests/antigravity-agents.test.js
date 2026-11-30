@@ -118,7 +118,7 @@ for (const [first, second] of [['antigravity', 'gemini'], ['gemini', 'antigravit
     const cwd = project(`rsc-agy-retire-${first}-`);
     writeFileSync(join(cwd, 'GEMINI.md'), PROSE);
     const accept = async (targets) => {
-      const record = normalizeOnboarding({ technicalLevel: 'mixed', projectKind: 'operations', goal: 'Run an operations desk', targets });
+      const record = normalizeOnboarding({ technicalLevel: 'mixed', projectKind: 'software', softwareScope: 'small', goal: 'Run an operations desk', targets });
       const plan = buildOnboardingPlan(record, scanProject(cwd));
       await applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan) });
     };

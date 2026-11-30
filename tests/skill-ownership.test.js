@@ -27,13 +27,13 @@ function onboarded() {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-own-'));
   TMP.push(cwd);
   const base = ['onboard', '--technical-level', 'mixed', '--accompaniment', 'L2',
-    '--project-kind', 'operations', '--goal', 'x', '--target', 'claude'];
+    '--project-kind', 'software', '--software-scope', 'small', '--goal', 'x', '--target', 'claude'];
   const offer = rsc(cwd, ...base);
   const accept = /--accept-plan ([a-f0-9]+)/.exec(offer.stdout + offer.stderr);
   assert.ok(accept, 'the onboarding offer must name the plan to accept');
   const goalB64 = /--goal-base64 (\S+)/.exec(offer.stdout + offer.stderr)[1];
   rsc(cwd, 'onboard', '--technical-level', 'mixed', '--accompaniment', 'L2',
-    '--project-kind', 'operations', '--goal-base64', goalB64, '--target', 'claude',
+    '--project-kind', 'software', '--software-scope', 'small', '--goal-base64', goalB64, '--target', 'claude',
     '--accept-plan', accept[1]);
   assert.ok(existsSync(join(cwd, '.rsc.json')), 'onboarding must have left a manifest');
   return cwd;

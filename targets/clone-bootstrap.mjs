@@ -144,9 +144,7 @@ export function evaluateHarness(root, manifest) {
   // could never fix it. They live where their assistant keeps skills, which is what this repo's own
   // `divergence()` already checks.
   const OWN_DIRS = [
-    ['.claude', 'skills'], ['.codex', 'rsc'], ['.cursor', 'rules'], ['.windsurf', 'rules'],
-    ['.clinerules'], ['.roo', 'rules'], ['.continue', 'rules'], ['.junie'], ['.kiro', 'steering'],
-    ['.antigravity'], ['.agents', 'skills'], ['.opencode'], ['.rsc', 'skills'],
+    ['.claude', 'skills'], ['.codex', 'rsc'], ['.antigravity'], ['.agents', 'skills'], ['.rsc', 'skills'],
   ];
   const fromTeam = (name) => OWN_DIRS.some((dir) => existsSync(join(root, ...dir, name)));
   const missing = manifest.skills.filter((id) => !fromCatalog(id));

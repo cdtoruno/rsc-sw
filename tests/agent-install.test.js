@@ -67,10 +67,10 @@ test('sync on a clone restores explicit agents from the committed manifest', asy
 
 test('a target without file agents records support honestly and writes no conditional file', async () => {
   const cwd = repo();
-  await applyInstall({ skillIds: ['django'], target: 'windsurf', home: cwd, cwd });
-  const state = stateAt(cwd, 'windsurf');
+  await applyInstall({ skillIds: ['django'], target: 'antigravity', home: cwd, cwd });
+  const state = stateAt(cwd, 'antigravity');
   assert.deepEqual(state.agents, []);
-  assert.equal(agentPath('windsurf', cwd, 'django-reviewer'), null);
+  assert.equal(agentPath('antigravity', cwd, 'django-reviewer'), null);
 });
 
 test('a shared agent remains until its final skill dependency is removed', async () => {

@@ -45,11 +45,11 @@ export function buildManifest() {
       skills: agent.skills || [],
     };
   }).sort((a, b) => a.id.localeCompare(b.id));
-  // Cursor exposes every command kind, so resolving the complete catalog through
+  // Gemini exposes every command kind, so resolving the complete catalog through
   // that target gives the target-neutral public inventory: fixed entries plus all
   // stack aliases, without introducing a second alias table.
   const commands = resolveCommands({
-    target: 'cursor',
+    target: 'gemini',
     skills: ids,
     agents: allAgentNames(),
     memoryMode: 'full',

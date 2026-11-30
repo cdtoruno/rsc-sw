@@ -384,7 +384,7 @@ test('ks30 · the hook: a message says it to the person, the end of a turn commi
   assert.match(git(eric, 'log', '-1', '--format=%s'), /^📝 docs\(auto\)/, 'the Stop event did not commit');
   work(eric, 'ship');
   assert.ok(kFiles(remote).includes('02-DOCS/wiki/nueva.md'));
-  assert.deepEqual(Object.keys(hook('cursor', 'request', { cwd: eric })), [], 'nothing new: nothing said');
+  assert.deepEqual(Object.keys(hook('gemini', 'request', { cwd: eric })), [], 'nothing new: nothing said');
 });
 
 test('ks31 · a Stop that a Stop hook caused does not commit again; a cloud agent does nothing', () => {
@@ -663,8 +663,6 @@ test('ks57 · what the person is told about knowledge, the model is told too', (
   assert.ok(out.systemMessage, 'the first request announces sync');
   assert.equal(out.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
   assert.ok(out.hookSpecificOutput.additionalContext.includes(out.systemMessage));
-  const dsh = hook('deepseek', 'request', { cwd: eric });
-  assert.equal(dsh.systemMessage, undefined, 'one copy for DeepSeek Harness');
 });
 
 // E2E defect 11: "📝 docs(auto): .env, .gitignore, CREDENTIALS y 4 más" for EIGHT files — the count

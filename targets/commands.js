@@ -5,13 +5,7 @@ import { cliInstructions } from '../scripts/lib/cli-invocation.js';
 
 const COMMAND_TARGETS = Object.freeze({
   claude: { dir: '.claude/commands', ext: '.md', format: 'claude', skillsAreCommands: true },
-  cursor: { dir: '.cursor/commands', ext: '.md', format: 'plain' },
   gemini: { dir: '.gemini/commands', ext: '.toml', format: 'gemini' },
-  opencode: { dir: '.opencode/commands', ext: '.md', format: 'opencode' },
-  copilot: { dir: '.github/prompts', ext: '.prompt.md', format: 'copilot' },
-  windsurf: { dir: '.windsurf/workflows', ext: '.md', format: 'windsurf' },
-  cline: { dir: '.clinerules/workflows', ext: '.md', format: 'plain', invocationSuffix: '.md' },
-  roo: { dir: '.roo/commands', ext: '.md', format: 'roo' },
 });
 
 export const COMMAND_TARGET_IDS = Object.freeze(Object.keys(COMMAND_TARGETS));
@@ -153,7 +147,7 @@ export function commandPath(target, cwd, name) {
 }
 
 function renderArgs(target, body) {
-  const placeholder = target === 'claude' || target === 'opencode' ? '$ARGUMENTS'
+  const placeholder = target === 'claude' ? '$ARGUMENTS'
     : target === 'gemini' ? '{{args}}'
       : 'any text following the slash command';
   return body.replaceAll('{{ARGS}}', placeholder);
@@ -161,11 +155,7 @@ function renderArgs(target, body) {
 
 function markdown(command, target) {
   const body = renderArgs(target, command.body);
-  if (target === 'cursor' || target === 'cline') return `# /${command.name}\n\n${command.description}\n\n${body}\n`;
-  if (target === 'windsurf') return `# /${command.name}\n\n${command.description}\n\n1. ${body.replaceAll('\n', '\n2. ')}\n`;
   const fm = ['---', `description: "${command.description.replaceAll('"', '\\"')}"`, 'argument-hint: "[arguments]"'];
-  if (target === 'copilot') fm.push('mode: agent');
-  if (target === 'opencode' && command.kind === 'agent') fm.push(`agent: ${command.backing}`);
   fm.push('---', '');
   return `${fm.join('\n')}${body}\n`;
 }

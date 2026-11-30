@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, join, dirname, isAbsolute, sep } from 'node:path';
 import { capture, otherActiveSessions, resume } from './session-memory-core.mjs';
 
-const LOCAL_TARGETS = new Set(['claude', 'codex', 'cursor', 'deepseek', 'gemini', 'opencode']);
+const LOCAL_TARGETS = new Set(['claude', 'codex', 'gemini']);
 
 function projectSettings(cwd) {
   try {
@@ -59,22 +59,20 @@ function sessionId(native, target) {
 }
 
 function isRemote(target, native) {
-  if (target === 'cursor' && (native?.is_background_agent === true || native?.isBackgroundAgent === true)) return true;
   return process.env.RSC_REMOTE_AGENT === '1'
-    || process.env.CURSOR_CLOUD_AGENT === '1'
     || process.env.CODEX_CLOUD_AGENT === '1';
 }
 
 function hookEventName(target, event, native) {
   if (native?.hook_event_name) return native.hook_event_name;
   const names = {
-    start: target === 'cursor' ? 'sessionStart' : 'SessionStart',
+    start: 'SessionStart',
     request: target === 'gemini' ? 'BeforeAgent' : 'UserPromptSubmit',
-    edit: target === 'cursor' ? 'afterFileEdit' : target === 'gemini' ? 'AfterTool' : 'PostToolUse',
-    boundary: target === 'cursor' ? 'afterShellExecution' : target === 'gemini' ? 'AfterTool' : 'PostToolUse',
-    turn: target === 'cursor' ? 'afterAgentResponse' : target === 'gemini' ? 'AfterAgent' : 'Stop',
-    compact: target === 'cursor' ? 'preCompact' : target === 'gemini' ? 'PreCompress' : 'PreCompact',
-    end: target === 'cursor' ? 'sessionEnd' : 'SessionEnd',
+    edit: target === 'gemini' ? 'AfterTool' : 'PostToolUse',
+    boundary: target === 'gemini' ? 'AfterTool' : 'PostToolUse',
+    turn: target === 'gemini' ? 'AfterAgent' : 'Stop',
+    compact: target === 'gemini' ? 'PreCompress' : 'PreCompact',
+    end: 'SessionEnd',
   };
   return names[event] || event;
 }
@@ -99,11 +97,6 @@ const COMPACTION_HINT = 'rsc memory: consider compacting at the next phase bound
 function nativeOutput(target, eventName, context = '', notice = null, compactionHint = false) {
   const hint = compactionHint ? COMPACTION_HINT : '';
   if (!context && !hint && !notice) return {};
-  if (target === 'cursor') {
-    const message = [notice, hint].filter(Boolean).join('\n');
-    return { ...(context ? { additional_context: context } : {}), ...(message ? { user_message: message } : {}) };
-  }
-  if (target === 'opencode') return { context, notice: [notice, hint].filter(Boolean).join('\n') || null };
   const message = [notice, hint].filter(Boolean).join('\n');
   return {
     ...(message ? { systemMessage: message } : {}),
@@ -136,8 +129,6 @@ export function isolationContext({ project, here, sessionId, target, memoryRoot 
 }
 
 export function contextFromNativeOutput(target, output = {}) {
-  if (target === 'cursor') return output.additional_context || '';
-  if (target === 'opencode') return output.context || '';
   return output.hookSpecificOutput?.additionalContext || '';
 }
 

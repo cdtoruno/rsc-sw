@@ -27,19 +27,19 @@ function repo() {
 
 test('install makes memory, its commands and its capability report agree', async () => {
   const cwd = repo();
-  await applyInstall({ skillIds: ['go', 'plan'], target: 'cursor', home: cwd, cwd });
-  const state = JSON.parse(readFileSync(targetPaths('cursor', cwd, cwd).stateFile, 'utf8'));
-  assert.equal(state.memory.mode, 'assisted');
+  await applyInstall({ skillIds: ['go', 'plan'], target: 'gemini', home: cwd, cwd });
+  const state = JSON.parse(readFileSync(targetPaths('gemini', cwd, cwd).stateFile, 'utf8'));
+  assert.equal(state.memory.mode, 'full');
   for (const name of ['learn', 'save-session', 'resume-session']) assert.ok(state.commands.includes(name));
 
-  const caps = capabilities({ target: 'cursor', home: cwd, cwd });
+  const caps = capabilities({ target: 'gemini', home: cwd, cwd });
   assert.equal(caps.commandsSupported, true);
   assert.ok(caps.commands.some((command) => command.id === 'go-review'));
-  assert.equal(caps.memory.mode, 'assisted');
+  assert.equal(caps.memory.mode, 'full');
   assert.equal(caps.memory.status, 'ready');
 
-  const report = doctor({ target: 'cursor', home: cwd, cwd });
-  assert.equal(report.memory.mode, 'assisted');
+  const report = doctor({ target: 'gemini', home: cwd, cwd });
+  assert.equal(report.memory.mode, 'full');
   assert.equal(report.memory.status, 'ready');
   assert.deepEqual(report.commandOrphans, []);
   assert.deepEqual(report.missingCommands, []);
@@ -47,10 +47,10 @@ test('install makes memory, its commands and its capability report agree', async
 
 test('doctor reports a command whose agent backing disappeared and a command file deleted by hand', async () => {
   const cwd = repo();
-  await applyInstall({ skillIds: ['go', 'plan'], target: 'cursor', home: cwd, cwd });
-  rmSync(agentPath('cursor', cwd, 'go-reviewer'));
-  rmSync(commandPath('cursor', cwd, 'plan'));
-  const report = doctor({ target: 'cursor', home: cwd, cwd });
+  await applyInstall({ skillIds: ['go', 'plan'], target: 'gemini', home: cwd, cwd });
+  rmSync(agentPath('gemini', cwd, 'go-reviewer'));
+  rmSync(commandPath('gemini', cwd, 'plan'));
+  const report = doctor({ target: 'gemini', home: cwd, cwd });
   assert.ok(report.commandOrphans.some((entry) => entry.id === 'go-review' && /install|sync/.test(entry.action)));
   assert.ok(report.missingCommands.some((entry) => entry.id === 'plan' && /sync/.test(entry.action)));
 });

@@ -39,14 +39,13 @@ function retiredGovernedPaths(cwd, plan) {
  * What THIS target should be holding, which is not the same question as what the project decided.
  *
  * The policy is the PROJECT's: "these are the agents this project wants." Whether an assistant can
- * hold a subagent at all is the TARGET's business, and nine of the seventeen cannot — amp, jules,
- * zed, antigravity, windsurf, cline, roo, continue and aider have no such concept. The installer
- * always knew this and correctly wrote none; the verifier did not, and demanded the project's list
- * from every target, so onboarding could never complete on any of the nine. Since the failure rolls
+ * hold a subagent at all is the TARGET's business, and antigravity cannot — it has no such
+ * concept. The installer always knew this and correctly wrote none; the verifier did not, and
+ * demanded the project's list from every target, so onboarding could never complete there. Since the failure rolls
  * back, what the person got was empty directory shells and no harness — with a recovery command
  * that leads straight back to the same wall.
  *
- * Asking amp for a subagent is not a divergence. It is a category error, and this is where the two
+ * Asking antigravity for a subagent is not a divergence. It is a category error, and this is where the two
  * categories stop being confused.
  */
 export const expectedAgentsFor = (target, plan) => (targetHasAgents(target) ? (plan.policy.agents || []) : []);

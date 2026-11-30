@@ -66,18 +66,3 @@ test('a plain file is not a skill, however it is named', () => {
   writeFileSync(join(paths.root, 'readme'), 'not a skill');
   assert.deepEqual(listSkills({ target: 'claude', cwd: root, home: root }).map((s) => s.id), ['orient']);
 });
-
-// The other half of the same bug, which the issue did not reach: a target that keeps one FILE per
-// skill asks `e.isFile()`, and that is false for a symlink to a file for exactly the same reason.
-test('a file-per-skill target counts a linked skill file', () => {
-  const root = mkdtempSync(join(tmpdir(), 'rsc-filelink-'));
-  const paths = targetPaths('cursor', root, root);
-  const probe = paths.skillDir('__probe__');
-  const ext = probe.slice(probe.lastIndexOf('__probe__') + '__probe__'.length);
-  mkdirSync(paths.root, { recursive: true });
-  const real = join(root, '.rsc', 'skills', 'orient');
-  mkdirSync(real, { recursive: true });
-  writeFileSync(join(real, `body${ext}`), '# orient\n');
-  symlinkSync(join(real, `body${ext}`), paths.skillDir('orient'), 'file');
-  assert.deepEqual(listSkills({ target: 'cursor', cwd: root, home: root }).map((s) => s.id), ['orient']);
-});

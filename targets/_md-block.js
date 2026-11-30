@@ -4,8 +4,8 @@ import { linkOrCopy } from './index.js';
 import { ensureShadowClaudeMd } from './agents-md-shadow.js';
 
 // Shared adapter for every assistant whose "always-on" surface is a plain
-// markdown instructions/rules file (AGENTS.md, copilot-instructions.md, a
-// .windsurf/.roo/.continue rule, …). Skills are symlinked to the shared base;
+// markdown instructions file (AGENTS.md for codex, GEMINI.md for gemini and
+// antigravity). Skills are symlinked to the shared base;
 // the suggest block is injected between idempotent markers so re-installs and
 // multiple assistants sharing one file never duplicate it.
 const MARK_START = '<!-- rsc-suggest:start -->';

@@ -8,24 +8,20 @@
 //
 // Claude Code is not in CONFIG: its `session-start.mjs` already imports the module. An assistant
 // with no hook at all is told by the always-on body to run the module on its first turn.
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const NEEDLE = '.rsc/auto-update.mjs';
-const PLUGIN_MARKER = 'rsc-update:managed';
 
 const CONFIG = Object.freeze({
   codex: '.codex/hooks.json',
-  deepseek: '.dsh/hooks.json',
-  cursor: '.cursor/hooks.json',
   gemini: '.gemini/settings.json',
-  opencode: '.opencode/plugins/rsc-update.js',
 });
 
-const EVENT = Object.freeze({ codex: 'SessionStart', deepseek: 'SessionStart', gemini: 'SessionStart', cursor: 'sessionStart' });
+const EVENT = Object.freeze({ codex: 'SessionStart', gemini: 'SessionStart' });
 
 /** Assistants where the update runs on its own. Every other one depends on the agent running it. */
 export const UPDATE_HOOK_TARGETS = Object.freeze(['claude', ...Object.keys(CONFIG)].sort());
@@ -75,40 +71,6 @@ function strip(config) {
   return config;
 }
 
-const PLUGIN = `// ${PLUGIN_MARKER}
-// rsc update check for OpenCode: checked once per OpenCode run, and the notice goes to the model to be
-// relayed. It rides on EVERY system prompt of the run, not just the first: OpenCode's first call is
-// its title generator, which would swallow a once-only notice before the agent ever sees it.
-// One file for both plugin APIs (issue #289): V1 calls the named export or server(); V2 reads id + setup.
-// Turn auto-update off with .rsc/.no-auto-update.
-import { updateNotice } from '../../.rsc/auto-update.mjs';
-
-const NOTE = '\\nMention this only in your first reply of the session.';
-const check = (cwd) => (process.env.RSC_NO_UPDATE_CHECK ? Promise.resolve('') : updateNotice(cwd).catch(() => ''));
-
-export const RscUpdatePlugin = async ({ directory, worktree }) => {
-  const pending = check(worktree || directory);
-  return {
-    'experimental.chat.system.transform': async (_input, output) => {
-      const said = (await pending).trim();
-      if (said && Array.isArray(output?.system)) output.system.push(said + NOTE);
-    },
-  };
-};
-
-export default {
-  id: 'rsc.update',
-  server: RscUpdatePlugin,
-  async setup(ctx) {
-    const pending = check(ctx.location?.project?.directory || ctx.location?.directory || process.cwd());
-    await ctx.session.hook('context', async (event) => {
-      const said = (await pending).trim();
-      if (said && Array.isArray(event?.system)) event.system.push({ type: 'text', text: said + NOTE });
-    });
-  },
-};
-`;
-
 export function updateManagedPaths(target, cwd = process.cwd()) {
   const modules = [join(cwd, '.rsc', 'auto-update.mjs'), join(cwd, '.rsc', 'memslop-offer.mjs')];
   return CONFIG[target] ? [...modules, join(cwd, ...CONFIG[target].split('/'))] : modules;
@@ -127,24 +89,16 @@ export function wireUpdate(target, cwd = process.cwd()) {
   }
   const configPath = join(cwd, ...CONFIG[target].split('/'));
   if (tracked(cwd, configPath)) return { mode: 'agent', reason: 'config-tracked', paths: [module] };
-  if (target === 'opencode' && existsSync(configPath) && !readFileSync(configPath, 'utf8').includes(PLUGIN_MARKER)) {
-    return { mode: 'agent', reason: 'plugin-collision', paths: [module] };
-  }
-  const config = target === 'opencode' ? null : readConfig(configPath);
-  if (target !== 'opencode' && !validHookConfig(config)) return { mode: 'agent', reason: 'config-invalid', paths: [module] };
+  const config = readConfig(configPath);
+  if (!validHookConfig(config)) return { mode: 'agent', reason: 'config-invalid', paths: [module] };
 
   mkdirSync(dirname(configPath), { recursive: true });
-  if (target === 'opencode') writeFileSync(configPath, PLUGIN);
-  else {
-    strip(config);
-    config.hooks ||= {};
-    const event = EVENT[target];
-    config.hooks[event] ||= [];
-    const h = handler(target);
-    if (target === 'cursor') { config.version ||= 1; delete h.type; delete h.timeout; config.hooks[event].push(h); }
-    else config.hooks[event].push({ hooks: [h] });
-    writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
-  }
+  strip(config);
+  config.hooks ||= {};
+  const event = EVENT[target];
+  config.hooks[event] ||= [];
+  config.hooks[event].push({ hooks: [handler(target)] });
+  writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
   const paths = updateManagedPaths(target, cwd);
   for (const path of paths) exclude(cwd, path);
   return { mode: 'hook', paths };
@@ -154,9 +108,7 @@ export function unwireUpdate(target, cwd = process.cwd()) {
   if (!CONFIG[target]) return [];
   const path = join(cwd, ...CONFIG[target].split('/'));
   const touched = [];
-  if (target === 'opencode') {
-    if (existsSync(path) && readFileSync(path, 'utf8').includes(PLUGIN_MARKER)) { rmSync(path, { force: true }); touched.push(path); }
-  } else if (existsSync(path) && readFileSync(path, 'utf8').replaceAll('\\\\', '/').includes(NEEDLE)) {
+  if (existsSync(path) && readFileSync(path, 'utf8').replaceAll('\\\\', '/').includes(NEEDLE)) {
     const config = readConfig(path);
     if (config) { strip(config); writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`); touched.push(path); }
   }
@@ -168,5 +120,5 @@ export function updateArtifactsPresent(target, cwd = process.cwd()) {
   const path = join(cwd, ...CONFIG[target].split('/'));
   if (!existsSync(path)) return [];
   const body = readFileSync(path, 'utf8').replaceAll('\\\\', '/');
-  return body.includes(NEEDLE) || body.includes(PLUGIN_MARKER) ? [path] : [];
+  return body.includes(NEEDLE) ? [path] : [];
 }

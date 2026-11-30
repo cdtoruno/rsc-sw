@@ -262,7 +262,7 @@ Once the structure stands, make sure the workspace has the rsc skills its stack 
    npx @ericrisco/rsc add <skill> [<skill> ...]
    ```
    Can't run a shell? Print the exact command for another terminal tab.
-3. **Flag the new session.** New skills load at session start — tell the user to open a **new tab/session** (or reload Cursor/Codex/Gemini) in this folder for them to activate. Log the installed set in `02-DOCS/wiki/harness/decisions.md`.
+3. **Flag the new session.** New skills load at session start — tell the user to open a **new tab/session** (or reload Codex/Gemini/Antigravity) in this folder for them to activate. Log the installed set in `02-DOCS/wiki/harness/decisions.md`.
 
 ## Keep CLAUDE.md lean — the index lives in the wiki
 

@@ -25,11 +25,12 @@ function planFor(kind, scope) {
 
 test.after(() => { for (const d of TMP) { try { rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } } });
 
-test('1 · every kind of project is offered the same set of skills', () => {
-  const kinds = ['software', 'operations', 'research', 'content', 'mixed'];
-  const sets = kinds.map((k) => [...planFor(k, 'small').policy.skills].sort().join(','));
-  assert.equal(new Set(sets).size, 1,
-    'the ops-vs-code fork asked the user to predict which half of the harness they would need');
+test('1 · there is one kind of project to offer skills to: software (rsc-sw D5)', () => {
+  // Upstream offered every kind the same set; rsc-sw equips software only, and refuses the rest.
+  assert.ok(planFor('software', 'small').policy.skills.length > 0);
+  for (const kind of ['operations', 'research', 'content', 'mixed']) {
+    assert.throws(() => planFor(kind, 'small'), /software projects only/, kind);
+  }
 });
 
 test('2 · and the size of the work no longer changes what is installed', () => {
@@ -39,7 +40,7 @@ test('2 · and the size of the work no longer changes what is installed', () => 
 });
 
 test('3 · the installed set contains the three layers, chain included', () => {
-  const skills = planFor('operations', 'small').policy.skills;
+  const skills = planFor('software', 'small').policy.skills;
   for (const id of ['suggest', 'orient', 'harness', 'init']) assert.ok(skills.includes(id), `harness layer: ${id}`);
   assert.ok(skills.includes('ftd'), 'the default lane must be there to be routed to');
   for (const id of ['asdd', 'specify', 'plan', 'implement', 'verify', 'ship']) {

@@ -39,7 +39,7 @@ test('emoji 1a: onboarding knows emoji on|off, defaults to off (explicitly), and
   assert.equal(normalizeOnboarding(answers()).emoji, 'off', 'off is the default, and it is written in the record');
   assert.equal(normalizeOnboarding(answers({ emoji: ' ON ' })).emoji, 'on');
   assert.equal(normalizeOnboarding(answers({ emoji: 'off' })).emoji, 'off');
-  assert.equal(normalizeOnboarding(answers({ projectKind: 'operations', emoji: 'on' })).emoji, 'on', 'also for non-software projects');
+  assert.equal(normalizeOnboarding(answers({ softwareScope: 'complex', emoji: 'on' })).emoji, 'on', 'whatever the scope');
   assert.throws(() => normalizeOnboarding(answers({ emoji: 'maybe' })), /emoji/);
 });
 

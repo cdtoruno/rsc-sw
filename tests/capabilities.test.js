@@ -120,27 +120,12 @@ test('listAgents: finds agent files in both scopes and tags them', () => {
   assert.deepEqual(agents.map((a) => `${a.scope}:${a.id}`), ['project:migrator', 'user:reviewer']);
 });
 
-test('listAgents: compound extensions are honored (copilot writes .agent.md)', () => {
-  // extname() returns '.md' for developer.agent.md, which mis-named the harness's own
-  // agent AND degraded the filter to every markdown file — phantom agents that made
-  // the AGENT-COVERS verdict claim coverage for things that do not exist.
-  const cwd = tmp(); const home = tmp();
-  mkdirSync(join(cwd, '.github', 'agents'), { recursive: true });
-  writeFileSync(join(cwd, '.github', 'agents', 'developer.agent.md'), '# developer\n');
-  writeFileSync(join(cwd, '.github', 'agents', 'README.md'), '# not an agent\n');
-  const { agents } = listAgents({ target: 'copilot', home, cwd });
-  assert.deepEqual(agents.map((a) => a.id), ['developer'], 'exact id, and no phantom from README.md');
-});
-
 test('listAgents: non-md targets keep their own extension', () => {
   const cwd = tmp(); const home = tmp();
   mkdirSync(join(cwd, '.codex', 'agents'), { recursive: true });
-  mkdirSync(join(cwd, '.kiro', 'agents'), { recursive: true });
   writeFileSync(join(cwd, '.codex', 'agents', 'developer.toml'), 'x = 1\n');
   writeFileSync(join(cwd, '.codex', 'agents', 'notes.md'), 'not an agent\n');
-  writeFileSync(join(cwd, '.kiro', 'agents', 'developer.json'), '{}\n');
   assert.deepEqual(listAgents({ target: 'codex', home, cwd }).agents.map((a) => a.id), ['developer']);
-  assert.deepEqual(listAgents({ target: 'kiro', home, cwd }).agents.map((a) => a.id), ['developer']);
 });
 
 test('listAgents: directories, dotfiles and dangling symlinks are not agents', () => {
@@ -163,12 +148,12 @@ test('listAgents: a project that IS the home dir lists each agent once', () => {
 
 test('capabilities: the agent-capable partition is exactly the declared one', () => {
   // The old assertion was `without.length > 0`, which passes for any count — the
-  // commit and the spec both said "5 of 17" when it is 8.
+  // commit and the spec both said "5 of 17" when it was 8. rsc-sw ships four assistants: 3 of 4.
   const cwd = tmp(); const home = tmp();
   const withAgents = TARGET_IDS.filter((t) => targetHasAgents(t));
   assert.deepEqual([...withAgents].sort(), [...AGENT_TARGET_IDS].sort());
-  assert.equal(withAgents.length, 8, 'if this changes, update the spec and the docs that quote the number');
-  assert.equal(TARGET_IDS.length - withAgents.length, 11);
+  assert.equal(withAgents.length, 3, 'if this changes, update the spec and the docs that quote the number');
+  assert.equal(TARGET_IDS.length - withAgents.length, 1);
   for (const t of TARGET_IDS.filter((x) => !targetHasAgents(x))) {
     const r = listAgents({ target: t, home, cwd });
     assert.equal(r.supported, false, `${t} should report unsupported`);
@@ -192,8 +177,8 @@ test('capabilities CLI: prints all kinds, honors --full, and says when agents do
   assert.match(r.stdout, /^agent\tmigrator\tproject\t/m);
   const full = spawnSync('node', [RSC, 'capabilities', '--target', 'claude', '--full'], { cwd, encoding: 'utf8', env });
   assert.match(full.stdout, /^skill\t\S+\tavailable\t\S/m, '--full adds descriptions');
-  const aider = spawnSync('node', [RSC, 'capabilities', '--target', 'aider'], { cwd, encoding: 'utf8' });
-  assert.match(aider.stdout, /no file-based agents/, 'an unsupported target says so');
+  const antigravity = spawnSync('node', [RSC, 'capabilities', '--target', 'antigravity'], { cwd, encoding: 'utf8' });
+  assert.match(antigravity.stdout, /no file-based agents/, 'an unsupported target says so');
 });
 
 test('capabilities CLI: --target a,b enumerates every target, not just the first', () => {

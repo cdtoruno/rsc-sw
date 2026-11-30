@@ -989,13 +989,12 @@ function nearestHarness(dir) {
   }
 }
 
-const isRemote = (target, native) => (target === 'cursor' && (native?.is_background_agent === true || native?.isBackgroundAgent === true))
-  || process.env.RSC_REMOTE_AGENT === '1' || process.env.CURSOR_CLOUD_AGENT === '1' || process.env.CODEX_CLOUD_AGENT === '1';
+const isRemote = (target, native) => process.env.RSC_REMOTE_AGENT === '1' || process.env.CODEX_CLOUD_AGENT === '1';
 
 /**
  * One lifecycle event from an assistant. `request` = the person sent a message; `turn` = the agent
- * finished. What is said goes to the PERSON (`systemMessage`, which every event accepts; Cursor's
- * `user_message`), never into the model's context.
+ * finished. What is said goes to the PERSON (`systemMessage`, which every event accepts), never
+ * into the model's context.
  */
 export function hook(target, event, native = {}) {
   try {
@@ -1004,13 +1003,10 @@ export function hook(target, event, native = {}) {
     if (event === 'request') {
       const said = onRequest(root);
       if (!said) return {};
-      if (target === 'cursor') return { user_message: said };
       // The person sees it (`systemMessage`), and now the model knows it too: shown only to the person,
       // a «📥 llegó un cambio» was news the agent could not explain when asked «¿qué cambió?» a turn
       // later (field test 3.0.4). Same text, so what they each know is the same thing.
       const context = { hookEventName: target === 'gemini' ? 'BeforeAgent' : 'UserPromptSubmit', additionalContext: `rsc knowledge-sync (already shown to the person):\n${said}` };
-      // DeepSeek Harness drops systemMessage and rsc's bridge turns it into context: one copy is enough.
-      if (target === 'deepseek') return { hookSpecificOutput: { ...context, additionalContext: `rsc knowledge-sync — tell the person in one line:\n${said}` } };
       return { systemMessage: said, hookSpecificOutput: context };
     }
     // `stop_hook_active`: this turn exists because a stop hook asked for it. Nothing new to commit.

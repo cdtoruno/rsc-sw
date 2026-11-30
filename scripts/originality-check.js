@@ -45,7 +45,7 @@ function catalogDocuments() {
     try { return statSync(join(ROOT, 'skills', id, 'SKILL.md')).isFile(); } catch { return false; }
   });
   const commands = resolveCommands({
-    target: 'cursor', skills: skillIds, agents: allAgentNames(), memoryMode: 'full',
+    target: 'gemini', skills: skillIds, agents: allAgentNames(), memoryMode: 'full',
   });
   return [
     ...stackAgents().map((agent) => ({ id: `agent:${agent.name}`, text: `${agent.desc}\n${agent.body}` })),

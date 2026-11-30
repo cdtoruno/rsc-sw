@@ -15,6 +15,6 @@ test('plan wires hook when suggest is included', () => {
 });
 
 test('plan has no hook when suggest absent', () => {
-  const plan = planInstall({ skillIds: ['go'], target: 'cursor', home: '/home/u' });
+  const plan = planInstall({ skillIds: ['go'], target: 'gemini', home: '/home/u' });
   assert.ok(!plan.some((p) => p.kind === 'hook'));
 });

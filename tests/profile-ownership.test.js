@@ -18,7 +18,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'rsc.js');
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', input: '' });
 const base = (level = 'non-technical', targets = 'claude') => ['onboard', '--target', targets, '--technical-level', level,
-  '--project-kind', 'operations', '--goal', 'Llevar la facturación'];
+  '--project-kind', 'software', '--software-scope', 'small', '--goal', 'Llevar la facturación'];
 function accept(cwd, args) {
   const planId = /--accept-plan ([a-f0-9]{64})/.exec(run(cwd, args).stdout)?.[1];
   assert.ok(planId, 'fixture: a plan to accept');
@@ -51,7 +51,7 @@ test('#278 — re-accepting keeps what init discovered and the dial the user adj
   const p = profile(cwd);
   assert.match(p, /^technical_level: technical$/m, 'the plan did not change the dial, so the user’s value stands');
   assert.ok(p.includes(DISCOVERY.trim()), 'the discovery survives');
-  assert.match(p, /^project_kind: operations$/m);
+  assert.match(p, /^project_kind: software$/m);
   assert.match(p, /^Goal: Llevar la facturación$/m);
 });
 

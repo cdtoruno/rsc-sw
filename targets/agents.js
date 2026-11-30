@@ -26,30 +26,12 @@ const TIER_MODEL = {
   openai: { balanced: 'gpt-5.1-mini', heavy: 'gpt-5.1' },
 };
 
-// The Anthropic ids earlier releases wrote into agent files. Never rendered for a new file: they only
-// let `knownRenderings` recognise a file rsc wrote before the ids moved, so an upgrade replaces it
-// instead of keeping it as the user's.
-const PREVIOUS_TIER_MODEL = {
-  anthropic: { balanced: 'claude-sonnet-4-6', heavy: 'claude-opus-4-8' }, // prompt-audit: allow retired-model — recognises agent files written by earlier rsc releases
-};
-
 // Per-target agent capability: where the file goes, its format, and how the model value
 // is written for that tool. Targets absent here have no installable file-based agents
-// (Amp/Zed/Windsurf/Cline/Roo/Continue/Aider/Jules/Antigravity) — there the developer
-// model is advisory (model-routing), not a file.
+// (Antigravity) — there the developer model is advisory (model-routing), not a file.
 const AGENT_TARGETS = {
   claude: { dir: '.claude/agents', ext: '.md', format: 'md', toolsFormat: 'claude', model: (t) => (t === 'heavy' ? 'opus' : 'sonnet') },
-  junie: { dir: '.junie/agents', ext: '.md', format: 'md', model: (t) => (t === 'heavy' ? 'opus' : 'sonnet') },
-  cursor: { dir: '.cursor/agents', ext: '.md', format: 'md', model: (t) => TIER_MODEL.anthropic[t], previousModel: (t) => PREVIOUS_TIER_MODEL.anthropic[t] },
-  // #298 — OpenCode is the one tool people point at a local model or another provider per session, so
-  // its agents INHERIT the session model by default (`model: null` → no `model:` line) and only carry
-  // one when the project pins it (`agentModels.opencode` in .rsc.json). And its `tools` map is
-  // restrict-only: rsc never grants a tool there, it can only take away what a role never declared,
-  // so a stricter project permission policy is never loosened by an rsc agent.
-  opencode: { dir: '.opencode/agents', ext: '.md', format: 'md', mode: 'subagent', toolsFormat: 'restrict', model: () => null, legacyModel: (t) => `anthropic/${PREVIOUS_TIER_MODEL.anthropic[t]}` },
   gemini: { dir: '.gemini/agents', ext: '.md', format: 'md', model: (t) => TIER_MODEL.google[t] },
-  copilot: { dir: '.github/agents', ext: '.agent.md', format: 'md', model: (t) => TIER_MODEL.anthropic[t], previousModel: (t) => PREVIOUS_TIER_MODEL.anthropic[t] },
-  kiro: { dir: '.kiro/agents', ext: '.json', format: 'json', model: (t) => (t === 'heavy' ? 'claude-opus-4' : 'claude-sonnet-4') }, // prompt-audit: allow retired-model — Kiro's own model names, not Anthropic API ids; change them when Kiro lists newer ones
   codex: { dir: '.codex/agents', ext: '.toml', format: 'toml', model: (t) => TIER_MODEL.openai[t] },
 };
 
@@ -218,36 +200,18 @@ export function writeDeveloperTier(cwd, tier) {
   return t;
 }
 
-// OpenCode V1 tool names a declared capability maps to. `read`/`search` need nothing: what the agent
-// may read is the project's policy to decide, and saying `read: true` would be a grant.
-const RESTRICT_TOOLS = { edit: ['edit', 'write', 'patch'], shell: ['bash'] };
 // Claude accepts native tool names, not the catalog's provider-neutral capabilities.
 const CLAUDE_TOOLS = { read: ['Read'], search: ['Grep', 'Glob'], edit: ['Edit', 'Write'], shell: ['Bash'] };
-function restrictedTools(tools) {
-  if (!tools) return [];
-  return Object.entries(RESTRICT_TOOLS).filter(([cap]) => !tools.includes(cap)).flatMap(([, names]) => names);
-}
-
 function renderMd(spec, model, agent, toolsFormat = spec.toolsFormat) {
   const fm = ['---', `name: ${agent.name}`, `description: "${agent.desc}"`];
   if (model) fm.push(`model: ${model}`);
-  if (spec.mode) fm.push(`mode: ${spec.mode}`);
   if (agent.tools) {
-    if (toolsFormat === 'restrict') {
-      const denied = restrictedTools(agent.tools);
-      if (denied.length) {
-        fm.push('tools:');
-        for (const tool of denied) fm.push(`  ${tool}: false`);
-      }
-    } else if (toolsFormat === 'claude') {
+    if (toolsFormat === 'claude') {
       const names = agent.tools.flatMap((capability) => {
         if (!CLAUDE_TOOLS[capability]) throw new Error(`Unknown Claude tool capability: ${capability}`);
         return CLAUDE_TOOLS[capability];
       });
       fm.push(`tools: ${[...new Set(names)].join(', ')}`);
-    } else if (toolsFormat === 'map') {
-      fm.push('tools:');
-      for (const tool of agent.tools) fm.push(`  ${tool}: true`);
     } else {
       fm.push(`tools: [${agent.tools.join(', ')}]`);
     }
@@ -255,7 +219,6 @@ function renderMd(spec, model, agent, toolsFormat = spec.toolsFormat) {
   fm.push('---', '');
   return `${fm.join('\n')}${agent.body}\n`;
 }
-const renderJson = (model, agent) => `${JSON.stringify({ name: agent.name, description: agent.desc, ...(model ? { model } : {}), ...(agent.tools ? { tools: agent.tools } : {}), prompt: agent.body }, null, 2)}\n`;
 function renderToml(model, agent, legacyTools = false) {
   const esc = (s) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   // body as a TOML multiline LITERAL string ('''…''') — no escape processing.
@@ -266,8 +229,8 @@ function renderToml(model, agent, legacyTools = false) {
 }
 
 // ── #298: the model, decided by the project. `agentModels` in .rsc.json maps a target to a model id
-// or to `inherit`. Absent → the target's default (inherit on OpenCode, the tier model elsewhere). The
-// value lands verbatim in YAML/TOML/JSON from a COMMITTED file, so anything outside a plain model-id
+// or to `inherit`. Absent → the target's default (the tier model). The
+// value lands verbatim in YAML/TOML from a COMMITTED file, so anything outside a plain model-id
 // alphabet is ignored rather than written: a pulled .rsc.json must not be able to inject frontmatter.
 export const AGENT_MODEL_INHERIT = 'inherit';
 export const isValidAgentModel = (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/.test(value);
@@ -287,9 +250,8 @@ function resolveModel(target, cwd, tier) {
 export const effectiveAgentModel = (target, cwd, tier = readDeveloperTier(cwd)) => (AGENT_TARGETS[target] ? resolveModel(target, cwd, tier) : null);
 
 function renderAgent(target, spec, model, agent, toolsFormat) {
-  return spec.format === 'json' ? renderJson(model, agent)
-    : spec.format === 'toml' ? renderToml(model, agent)
-      : renderMd(spec, model, agent, toolsFormat);
+  return spec.format === 'toml' ? renderToml(model, agent)
+    : renderMd(spec, model, agent, toolsFormat);
 }
 
 // ── #298: what rsc wrote, per file, so a user edit is told apart from rsc's own file. Machine-local
@@ -307,7 +269,7 @@ function writeDigests(cwd, digests) {
 }
 
 // Every rendering rsc could have produced for this agent on this target: either tier, the current
-// model setting, and — for OpenCode — the pre-#298 shape (pinned Anthropic model, `tool: true` map).
+// model setting.
 // A file with no digest that matches one of these is rsc's and may be replaced; anything else is the
 // user's. Bodies from older releases are not reconstructed: such a file is kept and reported, the safe
 // direction, and `rsc agents reset` is one command away.
@@ -325,8 +287,6 @@ function knownRenderings(target, cwd, agent) {
       out.add(renderAgent(target, spec, resolveModel(target, cwd, tier), agent, 'list'));
       out.add(renderAgent(target, spec, spec.model(tier), agent, 'list'));
     }
-    if (spec.previousModel) out.add(renderAgent(target, spec, spec.previousModel(tier), agent));
-    if (spec.legacyModel) out.add(renderAgent(target, spec, spec.legacyModel(tier), agent, 'map'));
   }
   return out;
 }

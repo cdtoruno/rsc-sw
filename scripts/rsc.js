@@ -25,7 +25,7 @@ import { readManifest, writeManifest } from './lib/manifest-file.js';
 import { versionReport } from './lib/versions.js';
 import { templateAssets, targetName } from './lib/tools-skeleton.js';
 import {
-  normalizeOnboarding, missingOnboardingFields, scanProject, inheritedDecisions,
+  normalizeOnboarding, missingOnboardingFields, scanProject, inheritedDecisions, softwareProjectKind,
   buildOnboardingPlan, decodeGoal, encodeGoal, identifyPlan, recommendDeferredComponents,
 } from './lib/onboarding.js';
 import { applyAcceptedOnboarding, verifyOnboarding, ensureHarnessSkeleton, harnessReadiness } from './lib/onboarding-apply.js';
@@ -50,7 +50,7 @@ if (['--version', '-v', 'version'].includes(rawArgv[0])) {
 }
 const GENERAL_HELP = [
   'Use: rsc-sw onboard | reassess | add <id...> | install --profile <p> | consult "<text>" | list | capabilities [--full|gap-log] | audit | registry refresh | doctor | sync | agent-model <target> <model|inherit|status> | agents [status|reset <name|--all>] | memory <on|off|status|save|resume|learn|metrics> | emoji <on|off|status> | risk [--base <ref>] [paths…] | spec gate [specs…] | review consolidate|ledger|escapes | ingest <file...> | copy check <file> | copy rules | sello <on|off|status|…> | worktrees [reap [path] [--confirm]] | backups | restore <id|latest> | upgrade | repair | uninstall <id...> | purge | help',
-  'Any command takes --target <claude|codex|cursor|copilot|gemini|…> (comma-separate for several)',
+  'Any command takes --target <claude|codex|gemini|antigravity> (comma-separate for several)',
   '   → without it, rsc uses the assistant already installed here; if two are, it asks instead of guessing.',
 ].join('\n');
 const UNINSTALL_HELP = [
@@ -146,19 +146,18 @@ function onboardingRequired(raw, action = 'onboard') {
     code: 'RSC_ONBOARDING_REQUIRED',
     schemaVersion: 1,
     missing: missingOnboardingFields(raw),
-    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --project-kind <software|operations|research|content|mixed> --goal "<what you want>" --target <assistant> (software or mixed also: --software-scope <small|growing|complex> --workflow <main|branches>; any project: --emoji <on|off>, default off; --gitmoji <on|off>, default off, on needs --emoji on; --ai-attribution <on|off>, default on)`,
+    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --goal "<what you want>" --target <assistant> --software-scope <small|growing|complex> --workflow <main|branches> (rsc-sw is for software projects only: --project-kind is software, the default; also: --emoji <on|off>, default off; --gitmoji <on|off>, default off, on needs --emoji on; --ai-attribution <on|off>, default on)`,
     // Each value is the person's own answer, asked as a question. Never infer one from the code or
     // from a nearby answer: a field test mapped «mixto» to technical and «growing» to small.
     ask: {
       'technical-level': 'Technical terms, or plain words with analogies? (non-technical | mixed | technical)',
-      'project-kind': 'What is this project? (software | operations | research | content | mixed)',
       goal: 'What do you want this project to achieve?',
       'software-scope': 'How much software work is expected? (small | growing | complex)',
       workflow: 'Code changes: straight on main, or on branches closed with a pull request? (main | branches — recommended: branches only for complex, long-lived code)',
       emoji: 'Emoji in replies, commits and rsc messages? (on | off — default off)',
       gitmoji: 'Only with emoji on: open every commit with a gitmoji? (on | off — default off)',
       'ai-attribution': 'Keep the Co-Authored-By trailer the assistant adds to commits? The author is always you. (on | off — default on)',
-      target: 'Which assistants? (claude, codex, gemini, cursor, opencode, …)',
+      target: 'Which assistants? (claude, codex, gemini, antigravity)',
     },
   };
   console.error(`RSC_ONBOARDING_REQUIRED ${JSON.stringify(payload)}`);
@@ -255,6 +254,13 @@ function renderPlan(plan, planId) {
 
 async function runOnboarding(targets) {
   const raw = onboardingInput(targets);
+  // rsc-sw is for software projects only. A different kind is refused before any question is asked,
+  // so nobody answers five prompts to learn the project was never in scope.
+  try { raw.projectKind = softwareProjectKind(raw.projectKind); } catch (error) {
+    console.error(`RSC_ONBOARDING_INVALID: ${error.message}`);
+    process.exitCode = 2;
+    return;
+  }
   if (isInteractive() && missingOnboardingFields(raw).length) {
     await banner(loadManifest().counts.skills);
     say('Before rsc writes anything, it will learn how to help and show the exact harness plan.');
@@ -263,13 +269,6 @@ async function runOnboarding(targets) {
     raw.technicalLevel ||= await select('How should I talk to you?', [
       { key: 'technical', label: 'Technical — assume I am comfortable with code and tooling' },
       { key: 'non-technical', label: 'With analogies and plain words — explain terms, no jargon' },
-    ]);
-    raw.projectKind ||= await select('What are you building or running?', [
-      { key: 'software', label: 'Software or a website' },
-      { key: 'operations', label: 'Operations, a company or a process' },
-      { key: 'research', label: 'Research or a knowledge base' },
-      { key: 'content', label: 'Content or publishing' },
-      { key: 'mixed', label: 'A combination of these' },
     ]);
     raw.goal ||= await ask('What do you want this project to achieve? > ');
     if ((raw.projectKind === 'software' || raw.projectKind === 'mixed') && !raw.softwareScope) {
@@ -585,8 +584,6 @@ function printNextSteps(targets, ids) {
   say('   Browse the catalog / get picks:   rsc-sw consult "whatever you need"');
   say('────────────────────────────────────────────────────────');
   if (targets.includes('codex')) say('   Codex: review and trust the project lifecycle hook once with `/hooks`; until then memory is reported as requiring trust.');
-  if (targets.includes('deepseek')) say('   DeepSeek Harness: hooks run through rsc\'s bridge in ~/.dsh/cordis.patch.yml (one block, every profile); restart dsh once to load it.');
-  if (targets.includes('cursor')) say('   Cursor: startup memory is assisted because its sessionStart hook is fire-and-forget; the installed always-on rule performs the read-before-action fallback.');
   printAgentHandoff();
 }
 
@@ -707,7 +704,7 @@ async function syncDeclared(targets, dry = false) {
 async function wizard(flagTargets, declaredTargets = []) {
   const m = loadManifest();
   await banner(m.counts.skills);
-  say('  the skill catalog for your assistant (Claude Code · Codex · Cursor · Gemini · Antigravity)\n');
+  say('  the skill catalog for your assistant (Claude Code · Codex · Gemini · Antigravity)\n');
   // The base set is READ from the manifest, never enumerated here: a hand-kept list in a menu
   // label is parallel accounting (P3), and it silently starts lying the day a skill's profiles
   // change. The exact ids are printed before the install confirmation either way.
@@ -1128,7 +1125,7 @@ async function main() {
       return;
     }
     case 'agent-model': {
-      // #298 — which model the generated agents carry: the session's (`inherit`, OpenCode's default)
+      // #298 — which model the generated agents carry: the session's (`inherit`)
       // or one the project pins. A PROJECT decision, saved as `agentModels` in .rsc.json, so a clone
       // renders the same agents; the files of that target are re-rendered at once.
       const root = process.cwd();

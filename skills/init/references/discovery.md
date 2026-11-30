@@ -17,13 +17,12 @@ Read manifest contents to name the stack (Next.js, FastAPI, Flutter, Go, Express
 
 **Greenfield** = none of the above; an empty or notes-only workspace. Then it is a brand-new idea and you interview from zero.
 
-## Then: what do they want to build OR govern?
+## Then: what do they want to build?
 
-The single most important branch. Establish the **domain** before any stack questions.
-
-> "¿Lo que quieres montar es **software** (una app, una web, un backend, un agente…) o más bien una forma de **organizar y gobernar algo** que no es código — llevar una empresa o unas operaciones, una investigación, tu conocimiento personal, una operación de contenido…? Las dos cosas se montan igual de bien aquí."
-
-Record `domain: software | non-code-harness`. Both are first-class. A non-code harness uses the exact same `01-TOOLS` (connections to email, calendar, CRM, payments, docs) + `02-DOCS` (the wiki/second-brain) structure.
+rsc-sw is for software projects, so the domain is not a question: it is software (an app, a web, a
+backend, an agent…). Go straight to the questionnaire below. If what the person describes is not
+software at all — running a company, a research line, a content operation — say plainly that rsc-sw
+does not cover it, instead of improvising a harness for it.
 
 ---
 
@@ -56,35 +55,6 @@ Lead with what you detected, then fill gaps:
 
 ---
 
-## Non-code harness — questionnaire
-
-Same structure, different surfaces. The "stack" here is the set of **tools the harness connects to** and the **knowledge it governs**.
-
-### Greenfield non-code harness
-
-1. **What are you running or organizing?** A company, a department's ops, a research line, your personal knowledge, a content operation?
-2. **What does "this worked" look like?** The outcome — e.g. "every client email lands in the right place and I never lose a document", "my research notes compile into a queryable wiki".
-3. **Tools to connect** (`01-TOOLS` candidates). Which of these do you use, and would you want wired in?
-   - Email (Gmail, Outlook), Calendar.
-   - Documents / drive (Google Drive, Notion, Dropbox).
-   - CRM / sales, support inbox.
-   - Payments / billing (Stripe…), accounting.
-   - Hosting / infra, if any automation runs somewhere.
-4. **What knowledge piles up?** PDFs, contracts, notes, spreadsheets, emails — the raw material that should become a queryable wiki in `02-DOCS`.
-5. **Constraints.** Budget, data residency / privacy (especially for client data), who else touches this, compliance.
-
-### Brownfield non-code harness
-
-The "brownfield" of a non-code harness is an existing pile of tools and documents with no structure:
-
-1. **Inventory the tools** already in use and how they connect today (or don't).
-2. **Where does knowledge live now** and why is it hard to find — that's the `02-DOCS` job.
-3. **What's the recurring pain** — onboarding, handoffs, lost context, manual copying between tools?
-4. **Confirm any integrations** you can detect (config files, exported credentials, `.env`-style files) — these become `01-TOOLS` folders.
-5. **Constraints & ownership** as above.
-
----
-
 ## What to record
 
-After discovery, `user-profile.md` should have, for both domains: a one-line description, the domain and its surfaces, goals, audience/scale, context (greenfield/brownfield + detected state + tools in play), and constraints (budget, timeline, region/residency, compliance, ops comfort). These are exactly the inputs Phase 3 needs to recommend skills and run the "siempre 3 opciones" pattern, and that the `harness` skill reads to scaffold. Anything still unknown goes under "Open questions" to revisit — do not invent answers.
+After discovery, `user-profile.md` should have: a one-line description, the surfaces, goals, audience/scale, context (greenfield/brownfield + detected state + tools in play), and constraints (budget, timeline, region/residency, compliance, ops comfort). These are exactly the inputs Phase 3 needs to recommend skills and run the "siempre 3 opciones" pattern, and that the `harness` skill reads to scaffold. Anything still unknown goes under "Open questions" to revisit — do not invent answers.

@@ -41,8 +41,8 @@ test('installing writes every declared agent, in the target own dir and extensio
 });
 
 test('a target without file-based agents writes nothing, and that is not a failure', () => {
-  // The positive control: 9 of 17 targets have no installable agents and must stay silent.
-  for (const target of ['amp', 'zed', 'windsurf', 'cline', 'aider']) {
+  // The positive control: antigravity (1 of 4 targets) has no installable agents and must stay silent.
+  for (const target of ['antigravity']) {
     assert.equal(targetHasAgents(target), false, `${target} should have no file-based agents`);
     assert.deepEqual(writeAgents(target, tmp(target)), []);
     assert.equal(agentPath(target, tmp(target), 'developer'), null);

@@ -18,12 +18,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'rsc.js');
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', input: '' });
 
-function onboarded({ level, kind }) {
+// rsc-sw is software-only (D5): what upstream proved with an `operations` project — the code guards
+// stay out where the chain is not practised — is proved here with a small software project.
+function onboarded({ level, kind = 'software', scope = 'growing' }) {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-guard-'));
   execFileSync('git', ['init', '-q'], { cwd });
   writeFileSync(join(cwd, 'app.py'), 'x = 1\n');
   const args = ['onboard', '--target', 'claude', '--technical-level', level, '--accompaniment', 'L3',
-    '--project-kind', kind, '--software-scope', 'growing', '--workflow', 'main', '--goal', 'Llevar la facturación'];
+    '--project-kind', kind, '--software-scope', scope, '--workflow', 'main', '--goal', 'Llevar la facturación'];
   const planId = /--accept-plan ([a-f0-9]{64})/.exec(run(cwd, args).stdout)?.[1];
   assert.ok(planId, 'fixture: a plan to accept');
   run(cwd, [...args, '--accept-plan', planId]);
@@ -35,21 +37,21 @@ function guards(cwd) {
     .flatMap((e) => e.hooks.map((h) => /\.rsc\/([a-z-]+)\.mjs/.exec(h.command)?.[1]).filter(Boolean)).sort();
 }
 
-test('#273 — a non-technical operations project gets the danger guard, and only that', { timeout: 300000 }, () => {
-  const cwd = onboarded({ level: 'non-technical', kind: 'operations' });
+test('#273 — a non-technical small project gets the danger guard, and only that', { timeout: 300000 }, () => {
+  const cwd = onboarded({ level: 'non-technical', scope: 'small' });
   assert.deepEqual(guards(cwd), ['danger-guard'], 'the code guards still need a code project');
   assert.ok(existsSync(join(cwd, '.rsc', 'danger-guard.mjs')));
 });
 
 test('#273 — mixed is guarded too, as init promises', { timeout: 300000 }, () => {
-  assert.deepEqual(guards(onboarded({ level: 'mixed', kind: 'operations' })), ['danger-guard']);
+  assert.deepEqual(guards(onboarded({ level: 'mixed', scope: 'small' })), ['danger-guard']);
 });
 
 // Until 3.0.8 a technical user got no guard at all, and the E2E of 2026-10-07 showed the cost: a
 // small project with `main` open had nothing between `git reset --hard` and uncommitted work. The
 // guard is now present for everyone; for a technical user it only ASKS, and only about lost work.
 test('3.0.8 — a technical project gets the danger guard, and it asks instead of denying', { timeout: 300000 }, () => {
-  const cwd = onboarded({ level: 'technical', kind: 'operations' });
+  const cwd = onboarded({ level: 'technical', scope: 'small' });
   assert.deepEqual(guards(cwd), ['danger-guard']);
   const probe = (command) => {
     const out = spawnSync('node', [join(cwd, '.rsc', 'danger-guard.mjs'), cwd], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' }).stdout;
@@ -67,7 +69,7 @@ test('control — a non-technical software project keeps all four guards', { tim
 });
 
 test('#274 — repair and sync agree with the accepted plan, and with each other', { timeout: 300000 }, () => {
-  const cwd = onboarded({ level: 'non-technical', kind: 'operations' });
+  const cwd = onboarded({ level: 'non-technical', scope: 'small' });
   const planned = guards(cwd);
   const victim = readdirSync(join(cwd, '.rsc', 'skills'))[0];
   rmSync(join(cwd, '.rsc', 'skills', victim), { recursive: true, force: true });

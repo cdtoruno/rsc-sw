@@ -127,9 +127,8 @@ else routing is advisory — announce the tier, the user switches in their tool.
 | --- | --- | --- |
 | **Claude Code** | `model` on the `Task`/Agent tool and on `parallel` subagents (`opus`/`sonnet`/`haiku`) | `/model <name>` for the session |
 | **Codex CLI** | — (solo-agent) | model flag / `model` in config |
-| **Cursor** | native subagent model where exposed | model picker in the UI |
 | **Gemini CLI** | — (experimental) | model flag |
-| **Copilot / Windsurf / Cline / others** | — | announce the tier; user switches in the tool's model selector |
+| **Antigravity** | — | announce the tier; user switches in the tool's model selector |
 
 When the active assistant has **no** way to switch, still announce the recommended tier so the
 human can decide — but **never claim a switch happened**. Honesty over magic.
@@ -151,7 +150,7 @@ contract; the concrete names are yours to edit.
 ## The `developer` subagent (the installed implementation worker)
 
 rsc installs a **`developer`** subagent into every assistant that supports file-based agents
-(Claude Code `.claude/agents/`, Cursor, OpenCode, Gemini, Copilot, Junie, Kiro, Codex) when the
+(Claude Code `.claude/agents/`, Gemini, Codex) when the
 harness is installed. It is the concrete embodiment of "run the fan-out on a smaller model":
 
 - It is pinned to the **balanced** tier — **Sonnet** for Anthropic-backed tools, the provider's
@@ -162,8 +161,7 @@ harness is installed. It is the concrete embodiment of "run the fan-out on a sma
   model on every (re)install/sync. If onboarding never asks, the install-time default is balanced.
 - `implement` and `parallel` **dispatch implementation/fan-out work to this agent**, so the
   session model orchestrates while the cheaper-but-capable model does the bulk of the typing.
-- On assistants without file-based agents (Amp, Zed, Windsurf, Cline, Roo, Continue, Aider, Jules,
-  Antigravity), there is no agent file — the developer tier is advisory there, like the rest of
+- On assistants without file-based agents (Antigravity), there is no agent file — the developer tier is advisory there, like the rest of
   routing. The per-target model id is an editable default (see the provider table above).
 
 ## Result-envelope `model` field

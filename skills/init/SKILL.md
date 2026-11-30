@@ -1,6 +1,6 @@
 ---
 name: init
-description: "Use when starting from nothing or pointing rsc at an existing project — the front door. First asks one question — technical terms or analogies (analogies by default) — then discovers what the user wants to build or govern (any stack, or a non-code harness: company/ops, research, knowledge, content), writes the profile to 02-DOCS, and installs the skills discovery justified. NOT the scaffolder (that is `harness`), NOT a stack skill."
+description: "Use when starting from nothing or pointing rsc at an existing project — the front door. First asks one question — technical terms or analogies (analogies by default) — then discovers the software the user wants to build (any stack; rsc-sw is for software projects only), writes the profile to 02-DOCS, and installs the skills discovery justified. NOT the scaffolder (that is `harness`), NOT a stack skill."
 tags: [init, bootstrap, start, new, setup]
 recommends: [harness]
 profiles: [minimal, core, full]
@@ -18,9 +18,10 @@ every other skill can read it, and walks you to the right room. The boundary is 
 writes only the user-profile and decisions log under `02-DOCS/wiki/harness/`, plus the `CLAUDE.md`
 Knowledge-map link.** Every other `01-TOOLS/` + `02-DOCS/` scaffold belongs to `harness`.
 
-It is **domain-agnostic**. The thing being built or governed may be software on any stack, or a
-non-code harness — running a company, an ops desk, a research program, a knowledge base, a content
-operation. No code required; the same structure governs it. Never assume "project" means "code".
+It is **for software projects** (rsc-sw): the thing being built may be on any stack — backend,
+frontend, mobile, agents. Do not ask whether the project is software; it is. A request to govern
+something that is not software (a company's operations, a research program, a content operation) is
+out of scope for rsc-sw: say so plainly instead of improvising a harness for it.
 
 ## First contact: one question, set before anything else
 
@@ -108,10 +109,9 @@ SCAN does — a read-only walk ignoring `node_modules/`, `.venv/`, `.next/`, `.g
 `build/`, `__pycache__/`, `.dart_tool/`. Summarize what you found and confirm it. **Greenfield** if
 the workspace is empty or holds only stray notes: interview from zero.
 
-Then the domain. Software (backend, frontend, mobile, agents) or a non-code harness (company/ops,
-research, knowledge, content)? Capture goals, audience, constraints, and any tools already in play.
-Record to `02-DOCS/wiki/harness/` as you go. Questionnaires for both cases →
-`references/discovery.md`. Ask in short batches; never dump every question at once.
+Then the software: which surfaces (backend, frontend, mobile, agents)? Capture goals, audience,
+constraints, and any tools already in play. Record to `02-DOCS/wiki/harness/` as you go.
+Questionnaires for greenfield and brownfield → `references/discovery.md`. Ask in short batches; never dump every question at once.
 
 ### Phase 3 — INSTALL
 
@@ -132,7 +132,7 @@ Show the shortlist with a one-line *why* per skill in their language, confirm, i
 only what discovery justified — no "you'll probably want agents too".
 
 Then flag activation, matched to their IDE: *"Listo, instaladas. Para que se activen, abre una
-pestaña/sesión nueva de Claude Code (o recarga Cursor/Codex/Gemini) en esta carpeta — las skills se
+pestaña/sesión nueva de Claude Code (o recarga Codex/Gemini/Antigravity) en esta carpeta — las skills se
 cargan al arrancar la sesión."* Full skill map and sample printouts → `references/recommend-skills.md`.
 
 ### Phase 4 — GROUND

@@ -52,11 +52,11 @@ test('purge preserves the user own settings and non-rsc hooks', async () => {
 test('purge leaves colliding user-owned local memory files byte-identical', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-purge-'));
   mkdirSync(join(cwd, '.claude'), { recursive: true });
-  mkdirSync(join(cwd, '.cursor/rules'), { recursive: true });
+  mkdirSync(join(cwd, '.gemini'), { recursive: true });
   const localPath = join(cwd, '.claude/settings.local.json');
-  const rulePath = join(cwd, '.cursor/rules/rsc-memory.mdc');
+  const rulePath = join(cwd, '.gemini/settings.json');
   const local = `${JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ command: 'echo mine' }] }] } }, null, 2)}\n`;
-  const rule = '---\nalwaysApply: true\n---\nMy own rule.\n';
+  const rule = `${JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node my-memory.mjs' }] }] } }, null, 2)}\n`;
   writeFileSync(localPath, local);
   writeFileSync(rulePath, rule);
 
@@ -68,14 +68,14 @@ test('purge leaves colliding user-owned local memory files byte-identical', asyn
 
 test('install and purge preserve user-owned files whose names collide with catalog entries', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-purge-'));
-  const agent = agentPath('cursor', cwd, 'go-reviewer');
-  const command = commandPath('cursor', cwd, 'go-review');
-  mkdirSync(join(cwd, '.cursor', 'agents'), { recursive: true });
-  mkdirSync(join(cwd, '.cursor', 'commands'), { recursive: true });
+  const agent = agentPath('gemini', cwd, 'go-reviewer');
+  const command = commandPath('gemini', cwd, 'go-review');
+  mkdirSync(join(cwd, '.gemini', 'agents'), { recursive: true });
+  mkdirSync(join(cwd, '.gemini', 'commands'), { recursive: true });
   writeFileSync(agent, 'my reviewer\n');
   writeFileSync(command, 'my command\n');
 
-  await applyInstall({ skillIds: ['go'], target: 'cursor', home: cwd, cwd });
+  await applyInstall({ skillIds: ['go'], target: 'gemini', home: cwd, cwd });
   assert.equal(readFileSync(agent, 'utf8'), 'my reviewer\n');
   assert.equal(readFileSync(command, 'utf8'), 'my command\n');
 

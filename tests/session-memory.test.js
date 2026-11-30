@@ -83,7 +83,7 @@ test('resume selects exact branch/worktree, labels nearby and flags parallel ses
   assert.match(exact.context, /exact continuation/);
 
   git(cwd, ['checkout', '-qb', 'other']);
-  const nearby = memory.resume({ cwd, target: 'opencode', now: '2026-09-02T10:04:00.000Z' });
+  const nearby = memory.resume({ cwd, target: 'codex', now: '2026-09-02T10:04:00.000Z' });
   assert.equal(nearby.match, 'nearby');
   assert.match(nearby.context, /nearby continuation/);
 });
@@ -103,18 +103,18 @@ test('provider session-id namespaces cannot overwrite one another', () => {
 
 test('retention pruning, bounded rendering and compaction hints are deterministic', () => {
   const cwd = repo();
-  memory.capture({ cwd, sessionId: 'old', target: 'cursor', event: 'start', now: '2026-07-01T00:00:00.000Z' });
+  memory.capture({ cwd, sessionId: 'old', target: 'gemini', event: 'start', now: '2026-07-01T00:00:00.000Z' });
   writeFileSync(join(cwd, 'README.md'), 'old\n');
-  memory.capture({ cwd, sessionId: 'old', target: 'cursor', event: 'edit', editDelta: 1, now: '2026-07-01T00:01:00.000Z' });
+  memory.capture({ cwd, sessionId: 'old', target: 'gemini', event: 'edit', editDelta: 1, now: '2026-07-01T00:01:00.000Z' });
 
-  memory.capture({ cwd, sessionId: 'new', target: 'cursor', event: 'start', now: '2026-09-02T00:00:00.000Z' });
+  memory.capture({ cwd, sessionId: 'new', target: 'gemini', event: 'start', now: '2026-09-02T00:00:00.000Z' });
   const current = memory.capture({
-    cwd, sessionId: 'new', target: 'cursor', event: 'edit', editDelta: 3,
+    cwd, sessionId: 'new', target: 'gemini', event: 'edit', editDelta: 3,
     settings: { editThreshold: 3, contextBytes: 180 }, now: '2026-09-02T00:01:00.000Z',
   });
   assert.equal(current.compactionHint, true);
   const root = memory.chooseMemoryRoot(cwd).root;
-  assert.deepEqual(readdirSync(join(root, 'sessions')).filter((name) => name.endsWith('.json')), ['cursor--new.json']);
+  assert.deepEqual(readdirSync(join(root, 'sessions')).filter((name) => name.endsWith('.json')), ['gemini--new.json']);
   const resumed = memory.resume({ cwd, settings: { contextBytes: 180 }, now: '2026-09-02T00:02:00.000Z' });
   assert.ok(Buffer.byteLength(resumed.context) <= 180);
 });
@@ -169,7 +169,7 @@ test('an empty metrics ledger reports unknown totals, not synthetic zero cost', 
 test('without git the record is useful but explicitly has no branch or commits', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-memory-no-git-'));
   writeFileSync(join(cwd, 'file.txt'), 'x');
-  const result = memory.capture({ cwd, sessionId: 'plain', target: 'opencode', event: 'save', editDelta: 1 });
+  const result = memory.capture({ cwd, sessionId: 'plain', target: 'codex', event: 'save', editDelta: 1 });
   assert.equal(result.record.branch, null);
   assert.deepEqual(result.record.commits, []);
   assert.match(result.notice, /without git/i);

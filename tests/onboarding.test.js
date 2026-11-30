@@ -78,26 +78,16 @@ test('small software defers SDD with observable triggers; growing software selec
   assert.ok(growing.decisions.some((d) => d.id === 'context7' && d.state === 'excluded'));
 });
 
-test('operations gets the whole harness, and none of the machinery that only makes sense with code', () => {
-  // Was "operations policy contains no SDD, base agents, code hooks or gitmoji guard". The skills
-  // half of that is gone on purpose: choosing between an operations harness and a programming one at
-  // minute zero asked the user to predict which half they would need, and an ops workspace that
-  // later wants a spec had no way to reach one. So the chain SHIPS everywhere.
-  //
-  // What did not change is the machinery that executes. Subagents, code hooks and the gitmoji guard
-  // are useless where there is no diff and no git, and writing them anyway means acting outside the
-  // plan the user accepted (P4) — the onboarding route-inventory gate refuses it.
-  const record = normalizeOnboarding(answers({ projectKind: 'operations', softwareScope: undefined }));
-  const plan = buildOnboardingPlan(record, scanProject(root()));
-  assert.equal(plan.policy.baseAgents, false);
-  assert.equal(plan.policy.alwaysOn, true);
-  assert.equal(plan.policy.codeHooks, false);
-  assert.equal(plan.policy.gitmojiGuard, false);
-  assert.deepEqual(plan.policy.agents, []);
-  assert.ok(plan.policy.skills.includes('asdd'), 'the chain is reachable from every harness');
-  assert.ok(plan.policy.skills.includes('ftd'), 'and so is the lane ordinary work takes');
-  assert.equal(plan.decisions.find((d) => d.id === 'asdd').state, 'deferred',
-    'installed, but not practised here — which is what `reassess` watches');
+test('rsc-sw is for software only: the kind defaults to software, and any other kind is refused clearly', () => {
+  // rsc-sw D5: the project kind is fixed. Upstream asked between software, operations, research,
+  // content and mixed; this fork equips software projects only, so nobody is asked, nothing else is
+  // accepted, and the refusal says why instead of listing values that no longer exist.
+  assert.equal(normalizeOnboarding(answers({ projectKind: undefined })).projectKind, 'software');
+  assert.equal(normalizeOnboarding(answers({ projectKind: ' Software ' })).projectKind, 'software');
+  for (const projectKind of ['operations', 'research', 'content', 'mixed']) {
+    assert.throws(() => normalizeOnboarding(answers({ projectKind })),
+      /invalid project-kind: rsc-sw is for software projects only .*expected software/, projectKind);
+  }
 });
 
 test('the plan does not claim a Claude-only gitmoji guard for Codex', () => {
@@ -181,20 +171,20 @@ test('declared auth, persistence, payments or integrations select SDD for small 
   assert.match(plan.decisions.find((d) => d.id === 'asdd').reason, /auth|payment|persistence|integration/i);
 });
 
-test('non-software growth recommends changing to a mixed plan that can actually select SDD', () => {
+test('small software that grows is recommended a growing software plan that can actually select SDD', () => {
   const dir = root();
-  const operations = normalizeOnboarding(answers({ projectKind: 'operations', softwareScope: undefined, goal: 'Run operations' }));
-  const accepted = buildOnboardingPlan(operations, scanProject(dir));
+  const small = normalizeOnboarding(answers({ goal: 'Run a small tool' }));
+  const accepted = buildOnboardingPlan(small, scanProject(dir));
   for (let i = 0; i < 6; i++) writeFileSync(join(dir, `automation-${i}.js`), 'export {};');
   const recommendations = recommendDeferredComponents(accepted, scanProject(dir));
   assert.ok(recommendations.some((item) => item.id === 'asdd'));
-  assert.equal(recommendations[0].suggestedRecord.projectKind, 'mixed');
+  assert.equal(recommendations[0].suggestedRecord.projectKind, 'software');
   assert.equal(recommendations[0].suggestedRecord.softwareScope, 'growing');
 });
 
 test('persisted trigger rules govern reassessment and a bare manifest is insufficient', () => {
   const dir = root();
-  const accepted = buildOnboardingPlan(normalizeOnboarding(answers({ projectKind: 'operations', softwareScope: undefined })), scanProject(dir));
+  const accepted = buildOnboardingPlan(normalizeOnboarding(answers({ goal: 'Run a small tool' })), scanProject(dir));
   writeFileSync(join(dir, 'package.json'), '{}');
   assert.deepEqual(recommendDeferredComponents(accepted, scanProject(dir)), []);
   for (let i = 0; i < 6; i++) writeFileSync(join(dir, `work-${i}.js`), 'export {};');
@@ -202,20 +192,6 @@ test('persisted trigger rules govern reassessment and a bare manifest is insuffi
   const disabled = structuredClone(accepted);
   for (const decision of disabled.decisions) decision.triggerRules = [{ type: 'unknown' }];
   assert.deepEqual(recommendDeferredComponents(disabled, scanProject(dir)), []);
-});
-
-test('research, content and mixed intent survive normalization and drive proportional policy', () => {
-  const evidence = scanProject(root());
-  for (const projectKind of ['research', 'content']) {
-    const plan = buildOnboardingPlan(normalizeOnboarding(answers({ projectKind, softwareScope: undefined })), evidence);
-    assert.equal(plan.record.projectKind, projectKind);
-    assert.equal(plan.policy.codeHooks, false);
-    assert.equal(plan.decisions.find((d) => d.id === 'asdd').state, 'deferred');
-  }
-  const mixed = buildOnboardingPlan(normalizeOnboarding(answers({ projectKind: 'mixed', softwareScope: 'growing' })), evidence);
-  assert.equal(mixed.record.projectKind, 'mixed');
-  assert.equal(mixed.policy.codeHooks, true);
-  assert.equal(mixed.decisions.find((d) => d.id === 'asdd').state, 'selected');
 });
 
 test('a PHP project is read from composer.json, and vendored dependencies are not project evidence (#325)', () => {

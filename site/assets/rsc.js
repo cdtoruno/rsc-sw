@@ -289,7 +289,7 @@
   Object.entries(laneEls).forEach(([k, el]) => { const f = document.createElement('div'); f.className = 'lane-foot'; f.textContent = { answer: tr('Nothing is written.', 'No se escribe nada.'), ftd: tr('Checked off against proof.', 'Se marca con prueba.'), sdd: tr('Publishing always asks.', 'Publicar siempre pregunta.') }[k]; el.appendChild(f); });
 
   /* ================= marquee ================= */
-  const AS = ['Claude Code', 'Codex', 'Cursor', 'GitHub Copilot', 'Gemini CLI', 'OpenCode', 'DeepSeek Harness', 'Windsurf', 'Cline', 'Roo', 'Zed', 'Continue', 'Amp', 'Antigravity', 'Jules', 'Junie', 'Kiro', 'Aider'];
+  const AS = ['Claude Code', 'Codex', 'Gemini CLI', 'Antigravity'];
   const row = (l) => [...l, ...l].map((n) => `<span>${n}</span>`).join('');
   $('#mq1').innerHTML = row(AS); $('#mq2').innerHTML = row([...AS].reverse());
 

@@ -115,7 +115,7 @@ test('361 legacy repair can migrate providers without breaking surviving lifecyc
   }
   writeFileSync(config(root), JSON.stringify(settings));
   rmSync(join(root, '.rsc.json')); rmSync(join(root, '.claude', 'skills', 'orient'), { recursive: true, force: true });
-  mkdirSync(join(root, '.cursor'));
+  mkdirSync(join(root, '.antigravity'));
   const { repair } = await import('../scripts/lib/repair.js');
   const result = await repair({ target: 'claude', cwd: root, home: root, invoked: true, accept: async () => true });
   assert.ok(result.applied.some((x) => x.id === 'dangling-links'));

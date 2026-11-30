@@ -28,7 +28,6 @@ import {
 import { wireUpdate, unwireUpdate, updateManagedPaths, updateArtifactsPresent } from '../targets/update-wiring.js';
 import { wireKnowledge, unwireKnowledge, knowledgeManagedPaths, knowledgeArtifactsPresent } from '../targets/knowledge-wiring.js';
 import { wireGitPermissions, unwireGitPermissions, gitPermissionsPath } from '../targets/git-permissions.js';
-import { wireDeepseekBridge } from '../targets/deepseek-bridge.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
@@ -126,8 +125,6 @@ export function managedPathsForInstall({ skillIds, agentIds = [], target, home, 
   const out = [paths.stateFile, versionFile(cwd), baseVersionsFile(cwd)];
   // Knowledge/memory wiring also needs this shared dependency without suggest.
   if (target === 'claude') out.push(claudeBootstrapPath(cwd));
-  // Pi can move its managed block when the native context-file precedence changes.
-  if (target === 'pi') out.push(...paths.contextFiles);
   if (policy?.context7 === false) out.push(join(cwd, '.rsc', '.no-context7'));
   if (policy?.memory !== false) out.push(...memoryManagedPaths(target, cwd));
   out.push(...updateManagedPaths(target, cwd));
@@ -334,7 +331,7 @@ export async function applyInstall({ skillIds = [], agentIds = [], target, home,
   writeBaseVersions(cwd, baseVersions);
   state.skillCollisions = skillCollisions;
   // Install the catalog's subagents for targets that support file-based agents (Claude
-  // Code, Cursor, OpenCode, Gemini, Copilot, Junie, Kiro, Codex): `developer` plus the three
+  // Code, Gemini, Codex): `developer` plus the three
   // adversarial refuter lenses `review` dispatches at tier 2. They run at the balanced tier
   // by default (never light/Haiku); the tier lives in .rsc/developer.json, set by `init` at
   // onboarding and honored on every (re)install/sync.
@@ -374,8 +371,6 @@ export async function applyInstall({ skillIds = [], agentIds = [], target, home,
   // the memory, so the memory's policy does not decide it: wired wherever the assistant can run it.
   const knowledgeResult = wireKnowledge(target, cwd);
   state.knowledge = { mode: knowledgeResult.mode, reason: knowledgeResult.reason || null, paths: knowledgeResult.paths };
-  // DeepSeek Harness only reads hooks through a machine-level bridge (targets/deepseek-bridge.js).
-  if (target === 'deepseek') state.deepseekBridge = wireDeepseekBridge();
   if (gitPermissions === true) state.gitPermissions = wireGitPermissions(target, cwd);
   else if (gitPermissions === false) {
     // Only take back what this target recorded as wired. Off by default means a first install must
@@ -457,7 +452,7 @@ export function ignoreLocalState(cwd = process.cwd(), target) {
   // real copies on Windows, so committing either shape puts two incompatible forms of the
   // same thing into one repo.
   //
-  // But `claude` writes into `.claude/skills/` and `cursor` into `.cursor/rules/`, which
+  // But `claude` writes into `.claude/skills/` and `antigravity` into `.agents/skills/`, which
   // are SHARED with the user — their own skills and rules live there too. Excluding the
   // whole directory would quietly stop versioning their work, which is the same sin this
   // release exists to fix: treating what is theirs as if it were ours. So shared
@@ -814,7 +809,7 @@ export function resetAgents({ target, home, cwd = process.cwd(), names = [], all
 }
 
 // Remove EVERYTHING rsc put in this project: installed skills across all targets,
-// the wired hooks (settings.json entries / AGENTS-blocks / cursor rules), and the
+// the wired hooks (settings.json entries / AGENTS-blocks / GEMINI-blocks), and the
 // shared `.rsc/` (base + hook scripts + version marker). `02-DOCS/` is the user's
 // own knowledge — kept unless `withDocs` is set. Returns the paths touched.
 // Note: backups live under `.rsc/backups/`, which this removes — so purge does not

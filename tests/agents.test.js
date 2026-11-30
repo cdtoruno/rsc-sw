@@ -8,20 +8,16 @@ import {
   readDeveloperTier, writeDeveloperTier,
 } from '../targets/agents.js';
 
-test('the 8 agent-capable targets each render a developer agent with a model (valid per format)', () => {
+test('the 3 agent-capable targets each render a developer agent with a model (valid per format)', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-ag-'));
-  assert.deepEqual([...AGENT_TARGET_IDS].sort(),
-    ['claude', 'codex', 'copilot', 'cursor', 'gemini', 'junie', 'kiro', 'opencode']);
+  // rsc-sw ships four assistants; Antigravity has no file-based agents.
+  assert.deepEqual([...AGENT_TARGET_IDS].sort(), ['claude', 'codex', 'gemini']);
   for (const t of AGENT_TARGET_IDS) {
     writeDeveloperAgent(t, cwd);
     const p = developerAgentPath(t, cwd);
     assert.ok(existsSync(p), `${t} agent written`);
     const c = readFileSync(p, 'utf8');
-    // #298: OpenCode agents inherit the session's model by default, so they carry none; every other
-    // target keeps its tier model.
-    if (t === 'opencode') assert.doesNotMatch(c, /^model:/m, 'opencode inherits the session model');
-    else assert.ok(/model/.test(c), `${t} carries a model`);
-    if (p.endsWith('.json')) assert.doesNotThrow(() => JSON.parse(c), `${t} json parses`);
+    assert.ok(/model/.test(c), `${t} carries a model`);
   }
 });
 
@@ -47,7 +43,6 @@ test('balanced→Sonnet / heavy→Opus on Claude; the agent is never Haiku', () 
 
 test('targets without file-based agents get no developer agent', () => {
   assert.equal(targetHasAgents('codex'), true);
-  assert.equal(targetHasAgents('aider'), false);
-  assert.equal(targetHasAgents('cline'), false);
-  assert.equal(developerAgentPath('aider', process.cwd()), null);
+  assert.equal(targetHasAgents('antigravity'), false);
+  assert.equal(developerAgentPath('antigravity', process.cwd()), null);
 });

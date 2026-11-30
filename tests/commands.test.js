@@ -31,12 +31,12 @@ test('resolution follows installed backing and Claude does not duplicate skill c
     agents: ['go-reviewer', 'go-build-resolver'],
     memoryMode: 'unsupported',
   };
-  const cursor = commands.resolveCommands({ target: 'cursor', ...input }).map((c) => c.name);
-  assert.ok(cursor.includes('plan'));
-  assert.ok(cursor.includes('go-review'));
-  assert.ok(cursor.includes('go-build'));
-  assert.ok(cursor.includes('test-coverage'));
-  assert.ok(!cursor.includes('learn'));
+  const gemini = commands.resolveCommands({ target: 'gemini', ...input }).map((c) => c.name);
+  assert.ok(gemini.includes('plan'));
+  assert.ok(gemini.includes('go-review'));
+  assert.ok(gemini.includes('go-build'));
+  assert.ok(gemini.includes('test-coverage'));
+  assert.ok(!gemini.includes('learn'));
 
   const claude = commands.resolveCommands({ target: 'claude', ...input }).map((c) => c.name);
   assert.ok(!claude.includes('plan'), 'the plan skill is already /plan in Claude');
@@ -46,8 +46,8 @@ test('resolution follows installed backing and Claude does not duplicate skill c
 });
 
 test('memory commands exist only when the local memory capability is present', () => {
-  const none = commands.resolveCommands({ target: 'cursor', skills: [], agents: [], memoryMode: 'unsupported' });
-  const full = commands.resolveCommands({ target: 'cursor', skills: [], agents: [], memoryMode: 'full' });
+  const none = commands.resolveCommands({ target: 'gemini', skills: [], agents: [], memoryMode: 'unsupported' });
+  const full = commands.resolveCommands({ target: 'gemini', skills: [], agents: [], memoryMode: 'full' });
   for (const name of ['learn', 'save-session', 'resume-session']) {
     assert.ok(!none.some((c) => c.name === name));
     assert.ok(full.some((c) => c.name === name));
@@ -62,9 +62,10 @@ test('command validator enforces backing, size and a failing mutant', () => {
 });
 
 test('native command targets render their real format and Codex stays unsupported', () => {
-  const expected = ['claude', 'cursor', 'gemini', 'opencode', 'copilot', 'windsurf', 'cline', 'roo'];
+  const expected = ['claude', 'gemini'];
   assert.deepEqual([...commands.COMMAND_TARGET_IDS].sort(), expected.sort());
   assert.equal(commands.targetHasCommands('codex'), false);
+  assert.equal(commands.targetHasCommands('antigravity'), false);
   for (const target of expected) {
     const cwd = repo();
     const resolved = commands.resolveCommands({ target, skills: ['plan'], agents: [], memoryMode: 'unsupported' });
@@ -85,18 +86,18 @@ test('native command targets render their real format and Codex stays unsupporte
 
 test('install/uninstall reconciles stack aliases and leaves a user command untouched', async () => {
   const cwd = repo();
-  const mine = join(cwd, '.cursor', 'commands', 'mine.md');
+  const mine = join(cwd, '.gemini', 'commands', 'mine.toml');
   mkdirSync(dirname(mine), { recursive: true });
   writeFileSync(mine, 'my command');
 
-  await applyInstall({ skillIds: ['go', 'plan'], target: 'cursor', home: cwd, cwd });
-  const stateFile = targetPaths('cursor', cwd, cwd).stateFile;
+  await applyInstall({ skillIds: ['go', 'plan'], target: 'gemini', home: cwd, cwd });
+  const stateFile = targetPaths('gemini', cwd, cwd).stateFile;
   let state = JSON.parse(readFileSync(stateFile, 'utf8'));
   assert.ok(state.commands.includes('go-review'));
   assert.ok(state.commands.includes('go-build'));
   assert.ok(state.commands.includes('plan'));
 
-  await uninstall({ skillIds: ['go'], target: 'cursor', home: cwd, cwd });
+  await uninstall({ skillIds: ['go'], target: 'gemini', home: cwd, cwd });
   state = JSON.parse(readFileSync(stateFile, 'utf8'));
   assert.ok(!state.commands.includes('go-review'));
   assert.ok(!state.commands.includes('go-build'));
@@ -106,7 +107,7 @@ test('install/uninstall reconciles stack aliases and leaves a user command untou
 
 test('shared skills expose one alias each toward the same agent', () => {
   const resolved = commands.resolveCommands({
-    target: 'cursor',
+    target: 'gemini',
     skills: ['java', 'spring-boot'],
     agents: ['java-reviewer', 'java-build-resolver'],
     memoryMode: 'unsupported',

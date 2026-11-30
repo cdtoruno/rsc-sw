@@ -302,13 +302,7 @@ export function doctor({ target, home, cwd }) {
     // For a markdown target the file existing proves nothing: GEMINI.md and AGENTS.md are the
     // person's too, and the block can be gone from a file that is still there.
     hookWired: existsSync(paths.hookTarget) && missingHookScripts({ target, home, cwd }).length === 0
-      && (target === 'claude' || target === 'cursor' || piInstructionsWired(paths.hookTarget)),
-    ...(target === 'pi' ? { contextFile: {
-      path: paths.hookTarget,
-      ...(piInstructionsWired(paths.hookTarget) ? {} : {
-        action: 'Run `rsc-sw sync` to restore the managed instructions in the context file Pi currently selects.',
-      }),
-    } } : {}),
+      && (target === 'claude' || piInstructionsWired(paths.hookTarget)),
     manifestSkills: manifest.counts.skills,
     backups: {
       exists: existsSync(join(root, '.rsc', 'backups')),
@@ -359,10 +353,6 @@ export function doctor({ target, home, cwd }) {
     missingCommands,
     commandOrphans,
     commandCollisions: state.commandCollisions || [],
-    // #289 — OpenCode 2.x only loads a plugin from a default export with an id and setup(ctx); the
-    // V1-only files older versions wrote fail to load and nothing on rsc's side noticed. A plugin
-    // without the V2 entry point is a problem, and `sync` rewrites it.
-    opencodePluginsOutdated: target === 'opencode' ? opencodePluginsOutdated(root) : [],
   };
   // #277 — the three "missing" lists share one shape, { id, path, action }, so whoever builds on top
   // of doctor reads them the same way; and `healthy` is what the exit code says.
@@ -383,25 +373,8 @@ export function doctor({ target, home, cwd }) {
     report.onboarding = { status: 'incomplete', missing: ['<onboarding readiness could not be read>'], pending: [], action: String(error?.message || error).slice(0, 200) };
   }
   report.healthy = report.hookWired && !report.missing.length && !missingAgents.length && !missingCommands.length
-    && !report.opencodePluginsOutdated.length && !report.invalidAgentTools.length;
+    && !report.invalidAgentTools.length;
   return report;
-}
-
-/** rsc's OpenCode plugins that OpenCode 2.x cannot load (no default export with id + setup). */
-export function opencodePluginsOutdated(root) {
-  const dir = join(root, '.opencode', 'plugins');
-  const out = [];
-  for (const name of ['rsc-update.js', 'rsc-knowledge.js', 'rsc-memory.js']) {
-    const path = join(dir, name);
-    if (!existsSync(path)) continue;
-    let body = '';
-    try { body = readFileSync(path, 'utf8'); } catch { continue; }
-    if (!/:managed/.test(body)) continue; // hand-written: not ours to judge
-    if (!/export default\s*\{/.test(body) || !/\bsetup\s*\(/.test(body)) {
-      out.push({ path, action: 'OpenCode 2.x cannot load this plugin (V1 API only). Run `rsc-sw sync` to rewrite it.' });
-    }
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -414,7 +387,7 @@ export function opencodePluginsOutdated(root) {
 // ---------------------------------------------------------------------------------------
 
 // Targets whose "always-on" surface is a markdown file the assistant reads on its own terms
-// (the AGENTS.md family, cursor rules). There is no per-session or per-turn injection to
+// (AGENTS.md, GEMINI.md). There is no per-session or per-turn injection to
 // measure, and reporting 0 would read as "this costs you nothing" — a different, wrong claim.
 const HOOKLESS_TARGETS = new Set(TARGET_IDS.filter((t) => t !== 'claude'));
 

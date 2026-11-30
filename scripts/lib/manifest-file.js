@@ -40,7 +40,7 @@ export function readManifest(cwd = process.cwd()) {
     memory: raw.memory ?? undefined,
     // true on a project installed from scratch since 3.0.3; absent on older ones; false once turned off.
     gitPermissions: typeof raw.gitPermissions === 'boolean' ? raw.gitPermissions : undefined,
-    // #298 — per-target agent model: { opencode: 'openai/gpt-5' | 'inherit' }. Only plain objects of
+    // #298 — per-target agent model: { codex: 'gpt-5.1' | 'inherit' }. Only plain objects of
     // strings survive the read; what each value may contain is checked where it is rendered.
     agentModels: agentModelsFrom(raw.agentModels),
     worktreeManager: raw.worktreeManager === 'orca' ? 'orca' : undefined,

@@ -10,7 +10,7 @@ import { gitPermissionsPath } from '../targets/git-permissions.js';
 test('post-apply verification names a missing managed artifact and prevents a ready verdict', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-verify-'));
   const record = normalizeOnboarding({
-    technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations',
+    technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small',
     goal: 'Run an operations desk', targets: ['codex'],
   });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
@@ -32,7 +32,7 @@ test('doctor reports a policy-deferred gitmoji guard as deferred', async () => {
 
 test('post-apply verification rejects changed governed file content', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-content-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Run ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Run ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   const id = identifyPlan(plan);
   await applyAcceptedOnboarding({ cwd, plan, planId: id });
@@ -42,7 +42,7 @@ test('post-apply verification rejects changed governed file content', async () =
 
 test('artifact digest inventory must cover every governed path', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-digest-inventory-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Run ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Run ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   const id = identifyPlan(plan);
   await applyAcceptedOnboarding({ cwd, plan, planId: id });
@@ -55,7 +55,7 @@ test('artifact digest inventory must cover every governed path', async () => {
 
 test('verification requires every persisted decision reason and reevaluation condition', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-reasons-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Run ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Run ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   const id = identifyPlan(plan);
   await applyAcceptedOnboarding({ cwd, plan, planId: id });
@@ -74,7 +74,7 @@ test('onboarding refuses a governed path whose symlink leaves the project root',
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-root-'));
   const outside = mkdtempSync(join(tmpdir(), 'rsc-onboard-outside-'));
   symlinkSync(outside, join(cwd, '02-DOCS'), 'dir');
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Run ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Run ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   await assert.rejects(applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan) }), /symlink outside project root/);
   assert.deepEqual(readdirSync(outside), []);
@@ -85,7 +85,7 @@ test('onboarding refuses an external backup symlink before snapshotting private 
   const outside = mkdtempSync(join(tmpdir(), 'rsc-onboard-backup-outside-'));
   mkdirSync(join(cwd, '.rsc'));
   symlinkSync(outside, join(cwd, '.rsc', 'backups'), 'dir');
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Run ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Run ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   await assert.rejects(applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan) }), /symlink outside project root/);
   assert.deepEqual(readdirSync(outside), []);
@@ -104,7 +104,7 @@ test('application refuses an identity that does not match the complete canonical
 test('RSC-owned output does not change the accepted project-evidence identity', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-onboard-stable-'));
   const record = normalizeOnboarding({
-    technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations',
+    technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small',
     goal: 'Run an operations desk', targets: ['codex'],
   });
   const before = buildOnboardingPlan(record, scanProject(cwd));
@@ -121,7 +121,7 @@ test('decisions are append-only across onboarding applications', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-decisions-'));
   mkdirSync(join(cwd, '02-DOCS/wiki/harness'), { recursive: true });
   writeFileSync(join(cwd, '02-DOCS/wiki/harness/decisions.md'), '# Decisions\n\n- Human decision survives.\n');
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   await applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan) });
   assert.match(readFileSync(join(cwd, '02-DOCS/wiki/harness/decisions.md'), 'utf8'), /Human decision survives/);
@@ -129,7 +129,7 @@ test('decisions are append-only across onboarding applications', async () => {
 
 test('verification checks governed paths on disk, not only the state claim', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-path-verify-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   const id = identifyPlan(plan);
   await applyAcceptedOnboarding({ cwd, plan, planId: id });
@@ -139,7 +139,7 @@ test('verification checks governed paths on disk, not only the state claim', asy
 
 test('an application failure is typed and carries executable recovery', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-partial-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   await assert.rejects(applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan), apply: async () => { throw new Error('disk full'); } }), (error) => {
     assert.match(error.message, /RSC_ONBOARDING_INCOMPLETE.*rsc-sw onboard/s);
@@ -166,7 +166,7 @@ test('a partial target application rolls back and preserves the accepted recover
 
 test('a failure while finalizing the receipt rolls back every applied artifact', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-finalize-rollback-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Run ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Run ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   const { applyInstall } = await import('../scripts/install-apply.js');
   await assert.rejects(applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan), apply: async (input) => {
@@ -289,7 +289,7 @@ test('state identifiers cannot use traversal to bless deletion of a user file', 
 
 test('a repeated application records conserved provenance', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-provenance-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   const id = identifyPlan(plan);
   await applyAcceptedOnboarding({ cwd, plan, planId: id });
@@ -316,7 +316,7 @@ function routeClassifier(cwd, plan) {
 
 test('every route materialized by onboarding is declared by the accepted plan', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-route-inventory-'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   await applyAcceptedOnboarding({ cwd, plan, planId: identifyPlan(plan) });
   const files = [];
@@ -349,7 +349,7 @@ test('every route materialized by onboarding is declared by the accepted plan', 
 test('a git project declares the gitignore route that onboarding modifies', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-gitignore-inventory-'));
   mkdirSync(join(cwd, '.git'));
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations', goal: 'Ops', targets: ['codex'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['codex'] });
   const plan = buildOnboardingPlan(record, scanProject(cwd));
   assert.ok(plan.governedPaths.includes('.gitignore'));
 });
@@ -371,7 +371,7 @@ const softwareRecord = (scope) => normalizeOnboarding({
   softwareScope: scope, goal: 'Build a thing', targets: ['claude'],
 });
 const opsRecord = () => normalizeOnboarding({
-  technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'operations',
+  technicalLevel: 'mixed', accompaniment: 'L1', projectKind: 'software', softwareScope: 'small',
   goal: 'Run an operations desk', targets: ['codex'],
 });
 const freshWorkspace = (name) => mkdtempSync(join(tmpdir(), `rsc-floor-${name}-`));

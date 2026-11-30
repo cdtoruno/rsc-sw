@@ -97,16 +97,8 @@ test('a requested stack agent renders native settings on all 8 targets', () => {
     assert.ok(existsSync(path), `${target}: go-reviewer`);
     const text = readFileSync(path, 'utf8');
     assert.match(text, /go-reviewer/);
-    if (path.endsWith('.json')) {
-      assert.deepEqual(JSON.parse(text).tools, ['read', 'search']);
-    } else if (path.endsWith('.toml')) {
+    if (path.endsWith('.toml')) {
       assert.doesNotMatch(text, /^tools\s*=/m);
-    } else if (target === 'opencode') {
-      // #298: OpenCode used to get `read: true` / `search: true` — grants that loosened a stricter
-      // project policy. It is restrict-only now: a read-only reviewer is denied the edit and shell
-      // tools it never declared, and is granted nothing.
-      assert.match(text, /^tools:\n {2}edit: false\n {2}write: false\n {2}patch: false\n {2}bash: false$/m);
-      assert.doesNotMatch(text, /: true$/m);
     } else if (target === 'claude') {
       assert.match(text, /^tools: Read, Grep, Glob$/m);
     } else {

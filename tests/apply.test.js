@@ -606,30 +606,22 @@ test('two assistants share a single base copy (no duplication)', async () => {
   assert.ok(existsSync(join(cwd, '.codex/rsc/go/SKILL.md')));
 });
 
-test('copilot: links base under .github/rsc and wires copilot-instructions.md', async () => {
+test('gemini: links base under .gemini/rsc and wires GEMINI.md', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-cwd-'));
-  await applyInstall({ skillIds: ['suggest', 'go'], target: 'copilot', cwd });
-  assert.ok(existsSync(join(cwd, '.github/rsc/go/SKILL.md')));
-  assert.ok(readFileSync(join(cwd, '.github/copilot-instructions.md'), 'utf8').includes('rsc-suggest:start'));
+  await applyInstall({ skillIds: ['suggest', 'go'], target: 'gemini', cwd });
+  assert.ok(existsSync(join(cwd, '.gemini/rsc/go/SKILL.md')));
+  assert.ok(readFileSync(join(cwd, 'GEMINI.md'), 'utf8').includes('rsc-suggest:start'));
 });
 
-test('windsurf: links base and wires an always-on rule file', async () => {
+// The two assistants that read GEMINI.md inject the same idempotent block into it — selecting both
+// must not duplicate it.
+test('GEMINI.md readers (gemini/antigravity) share one idempotent block', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-cwd-'));
-  await applyInstall({ skillIds: ['suggest', 'go'], target: 'windsurf', cwd });
-  assert.ok(existsSync(join(cwd, '.windsurf/rsc/go/SKILL.md')));
-  assert.ok(readFileSync(join(cwd, '.windsurf/rules/rsc-suggest.md'), 'utf8').includes('rsc-suggest:start'));
-});
-
-// Every AGENTS.md-family assistant injects the same idempotent block into the
-// one shared AGENTS.md — selecting several must not duplicate it.
-test('AGENTS.md family (codex/zed/opencode/amp/jules) shares one idempotent block', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'rsc-cwd-'));
-  for (const target of ['codex', 'zed', 'opencode', 'amp', 'jules']) {
-    await applyInstall({ skillIds: ['suggest', 'go'], target, cwd });
-    assert.ok(existsSync(join(cwd, `.${target}/rsc/go/SKILL.md`)));
-  }
-  const agents = readFileSync(join(cwd, 'AGENTS.md'), 'utf8');
-  assert.equal(agents.match(/rsc-suggest:start/g).length, 1, 'block appears exactly once');
+  for (const target of ['gemini', 'antigravity']) await applyInstall({ skillIds: ['suggest', 'go'], target, cwd });
+  assert.ok(existsSync(join(cwd, '.gemini/rsc/go/SKILL.md')));
+  assert.ok(existsSync(join(cwd, '.agents/skills/go/SKILL.md')));
+  const gemini = readFileSync(join(cwd, 'GEMINI.md'), 'utf8');
+  assert.equal(gemini.match(/rsc-suggest:start/g).length, 1, 'block appears exactly once');
 });
 
 test('cross-target: onboarding gate text rides suggest into a non-claude target', async () => {
@@ -655,6 +647,9 @@ test('cross-target: onboarding gate text rides suggest into a non-claude target'
 test('unknown target throws', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-cwd-'));
   await assert.rejects(() => applyInstall({ skillIds: ['suggest'], target: 'nope', cwd }), /unknown target/);
+  // A target rsc-sw retired is named as unknown, with the four it does support.
+  await assert.rejects(() => applyInstall({ skillIds: ['suggest'], target: 'cursor', cwd }),
+    /unknown target cursor: rsc-sw supports claude, codex, gemini, antigravity/);
 });
 
 // ---- ship guard (PreToolUse) -------------------------------------------------

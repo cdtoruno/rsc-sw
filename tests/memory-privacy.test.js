@@ -51,10 +51,10 @@ test('a tracked worklog falls back to local state, remains ignored and warns onc
   const chosen = memory.chooseMemoryRoot(cwd);
   assert.equal(chosen.kind, 'local-state');
   assert.equal(chosen.root, join(cwd, '.rsc', 'memory'));
-  memory.capture({ cwd, sessionId: 'fallback', target: 'cursor', event: 'start' });
+  memory.capture({ cwd, sessionId: 'fallback', target: 'gemini', event: 'start' });
   writeFileSync(join(cwd, 'safe.txt'), 'changed\n');
-  const first = memory.capture({ cwd, sessionId: 'fallback', target: 'cursor', event: 'edit', editDelta: 1 });
-  const second = memory.capture({ cwd, sessionId: 'fallback', target: 'cursor', event: 'turn' });
+  const first = memory.capture({ cwd, sessionId: 'fallback', target: 'gemini', event: 'edit', editDelta: 1 });
+  const second = memory.capture({ cwd, sessionId: 'fallback', target: 'gemini', event: 'turn' });
   assert.match(first.notice, /tracked worklog/i);
   assert.equal(second.notice, null);
   assert.equal(git(cwd, ['check-ignore', relative(cwd, first.path)]), relative(cwd, first.path));

@@ -32,8 +32,8 @@ import { readState } from './state.js';
 // AGENT_TARGETS is not exported, so derive dir + extension from the one path helper
 // that owns it — duplicating that table is how two copies drift apart. The extension
 // is taken as everything after the agent's name, because `extname()` cannot recover a
-// COMPOUND extension: copilot writes `developer.agent.md`, where extname says '.md',
-// which both mis-names the agent and degrades the filter to every markdown file.
+// COMPOUND extension (`developer.agent.md` would read as '.md'), which both mis-names
+// the agent and degrades the filter to every markdown file.
 const AGENT_NAME = 'developer';
 function agentSpecFor(target, root) {
   const p = developerAgentPath(target, root);
@@ -89,8 +89,8 @@ export function listAgents({ target, home, cwd = process.cwd() } = {}) {
   return { supported: true, agents };
 }
 
-// Installed skills, read from disk in both scopes. `skillExt` targets (cursor) store
-// each skill as a single file; the rest use a directory per skill.
+// Installed skills, read from disk in both scopes. A target that stores each skill as a
+// single file is told apart by its probe path; the rest use a directory per skill.
 export function listSkills({ target, home, cwd = process.cwd() } = {}) {
   const out = [];
   for (const [paths, scope] of bothScopes(cwd, home || homedir(), (r) => {

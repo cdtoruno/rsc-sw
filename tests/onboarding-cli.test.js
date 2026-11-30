@@ -15,7 +15,7 @@ const CLI = join(ROOT, 'scripts/rsc.js');
 const fresh = () => mkdtempSync(join(tmpdir(), 'rsc-onboard-cli-'));
 const run = (cwd, args, input) => spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: 'utf8' });
 const complete = [
-  '--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'operations',
+  '--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'software', '--software-scope', 'small',
   '--goal', 'Run a small operations desk', '--target', 'codex',
 ];
 
@@ -78,7 +78,7 @@ test('acceptance recomputes the plan: wrong id writes nothing; exact id persists
   assert.equal(manifest.onboarding.plan.policy.baseAgents, false);
   assert.ok(existsSync(join(cwd, '02-DOCS/wiki/harness/user-profile.md')));
   assert.ok(!existsSync(join(cwd, '.codex/agents/developer.toml')));
-  assert.ok(existsSync(join(cwd, 'AGENTS.md')), 'operations retains the always-on profile/orient surface');
+  assert.ok(existsSync(join(cwd, 'AGENTS.md')), 'a small project retains the always-on profile/orient surface');
   assert.ok(existsSync(join(cwd, '.rsc', '.no-context7')), 'deferred external MCPs stay silent until a separate consent flow');
   const instructions = readFileSync(join(cwd, 'AGENTS.md'), 'utf8');
   assert.match(instructions, /user-profile|orient|suggest/);
@@ -108,10 +108,10 @@ test('explicit maintenance remains usable and records drift without enabling def
   assert.equal(existsSync(join(cwd, '.codex', 'agents', 'developer.toml')), false);
 });
 
-test('operations on Claude keeps SessionStart but omits feature, ship and gitmoji gates', () => {
+test('small software on Claude keeps SessionStart and the lane gate but omits ship and gitmoji guards', () => {
   const cwd = fresh();
   const args = [
-    '--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'operations',
+    '--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'software', '--software-scope', 'small',
     '--goal', 'Run operations', '--target', 'claude',
   ];
   const preview = run(cwd, ['onboard', ...args]);
@@ -119,30 +119,32 @@ test('operations on Claude keeps SessionStart but omits feature, ship and gitmoj
   assert.equal(run(cwd, ['onboard', ...args, '--accept-plan', id]).status, 0);
   const settings = JSON.parse(readFileSync(join(cwd, '.claude/settings.json'), 'utf8'));
   assert.ok(settings.hooks.SessionStart?.length);
-  assert.equal(settings.hooks.UserPromptSubmit, undefined);
+  // rsc-sw is software-only (D5): the lane decision belongs to every software project, small ones
+  // included (see small-software-lane), so the per-turn gate is there.
+  assert.match(JSON.stringify(settings.hooks.UserPromptSubmit), /userprompt-gate\.mjs/);
   // Was `PreToolUse === undefined` until #273: that encoded the bug as the contract. A `mixed` user
-  // is promised the danger guard by `init` whatever the project is; what an operations harness must
-  // still omit is the CODE machinery — ship, gitmoji and the SDD gate — which is what this test is for.
+  // is promised the danger guard by `init` whatever the project is; what a small project must still
+  // omit is the CODE machinery that only pays off where the chain is practised — ship and gitmoji.
   assert.deepEqual(preToolUseGuards(settings), ['danger-guard']);
-  for (const name of ['ship-guard.mjs', 'gitmoji-guard.mjs', 'userprompt-gate.mjs']) {
+  for (const name of ['ship-guard.mjs', 'gitmoji-guard.mjs']) {
     assert.ok(!existsSync(join(cwd, '.rsc', name)), name);
   }
 });
 
-test('re-onboarding from software to operations unwires previously installed code hooks', () => {
+test('re-onboarding from growing to small software unwires previously installed code hooks', () => {
   const cwd = fresh();
   const software = ['--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'software', '--software-scope', 'growing', '--workflow', 'main', '--goal', 'Build product', '--target', 'claude'];
   let preview = run(cwd, ['onboard', ...software]);
   let id = preview.stdout.match(/Plan id: ([a-f0-9]{64})/)?.[1];
   assert.equal(run(cwd, ['onboard', ...software, '--accept-plan', id]).status, 0);
-  const operations = ['--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'operations', '--goal', 'Run operations', '--target', 'claude'];
+  const operations = ['--technical-level', 'mixed', '--accompaniment', 'L1', '--project-kind', 'software', '--software-scope', 'small', '--goal', 'Run operations', '--target', 'claude'];
   preview = run(cwd, ['onboard', ...operations]);
   id = preview.stdout.match(/Plan id: ([a-f0-9]{64})/)?.[1];
   assert.equal(run(cwd, ['onboard', ...operations, '--accept-plan', id]).status, 0);
   const settings = JSON.parse(readFileSync(join(cwd, '.claude/settings.json'), 'utf8'));
   // The code hooks are unwired; the danger guard stays, because the user is still `mixed` (#273).
   assert.deepEqual(preToolUseGuards(settings), ['danger-guard']);
-  assert.equal(settings.hooks.UserPromptSubmit, undefined);
+  for (const name of ['ship-guard.mjs', 'gitmoji-guard.mjs']) assert.ok(!existsSync(join(cwd, '.rsc', name)), name);
 });
 
 test('preview inventories every RSC-owned applied route', () => {

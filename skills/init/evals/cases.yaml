@@ -2,7 +2,7 @@ skill: init
 
 # Cases for the rsc-skills "init" front door / bootstrapper.
 # init profiles the user (one question: technical terms or analogies), discovers what
-# they want to BUILD or GOVERN (code OR a non-code harness), recommends rsc
+# software they want to BUILD (rsc-sw is for software projects only), recommends rsc
 # skills, and hands off to the harness skill. It is NOT the scaffolder and NOT
 # a specific stack skill.
 
@@ -19,14 +19,14 @@ should_trigger:
   - prompt: "Tengo una idea para una app pero soy de negocio, no técnico. Ayúdame a arrancar esto desde cero."
     why: "Greenfield + explicitly non-technical user — init leads with the one register question (technical or analogies), the core reason it exists, before any stack choice."
 
-  - prompt: "I want to use this to run my company's operations, not to write code. Can I bootstrap that here?"
-    why: "Non-code harness (company/ops) bootstrap — init is domain-agnostic and explicitly governs non-code harnesses the same way; this is a deliberately non-obvious trigger."
+  - prompt: "Set me up. I want to build an internal tool for my team with this."
+    why: "'Set me up' + a software goal with no stack named: init profiles and recommends, then hands off to harness — it owns the setup conversation, not a specific stack skill."
 
-  - prompt: "Set me up. I want to build a personal knowledge base / wiki with this."
-    why: "'Set me up' + a non-code knowledge-base goal: init profiles and recommends (likely harness, possibly marketing) then hands off to harness — it owns the setup conversation, not a specific stack skill."
+  - prompt: "Bootstrap a workspace for the mobile app I'm planning."
+    why: "Explicit 'bootstrap a workspace' for planned software with no stack chosen — init's discover+recommend+handoff flow, before any stack skill applies."
 
-  - prompt: "Bootstrap a workspace for a research program I'm planning."
-    why: "Explicit 'bootstrap a workspace' for a non-code (research) domain — init's discover+recommend+handoff flow, including the iron rule that 'project' is not assumed to mean code."
+  - prompt: "Quiero arrancar un backend nuevo con agentes de IA, ¿por dónde empiezo?"
+    why: "Greenfield software with an open 'where do I start' — init asks the register, discovers the surfaces (API, agents) and recommends skills before anything is built."
 
 should_not_trigger:
   - prompt: "Create a CLAUDE.md file documenting the architecture of this existing codebase."

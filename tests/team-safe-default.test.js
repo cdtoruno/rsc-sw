@@ -168,9 +168,9 @@ test('tsd20 · another session with work in the last 30 minutes counts; old, clo
   session(r, 'other', 'codex');
   // The spec fixes the window at 30 minutes; a literal, so widening the constant cannot pass.
   session(r, 'old', 'gemini', new Date(Date.now() - 31 * 60 * 1000).toISOString());
-  session(r, 'recent', 'opencode', new Date(Date.now() - 29 * 60 * 1000).toISOString());
-  session(r, 'closed', 'cursor');
-  capture({ cwd: r, sessionId: 'closed', target: 'cursor', event: 'sessionEnd' });
+  session(r, 'recent', 'gemini', new Date(Date.now() - 29 * 60 * 1000).toISOString());
+  session(r, 'closed', 'codex');
+  capture({ cwd: r, sessionId: 'closed', target: 'codex', event: 'sessionEnd' });
   session(r, 'me', 'claude');
   const others = otherActiveSessions({ cwd: r, sessionId: 'me', target: 'claude' });
   assert.deepEqual(others.map((o) => o.sessionId).sort(), ['other', 'recent']);

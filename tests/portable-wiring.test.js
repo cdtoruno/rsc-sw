@@ -4,8 +4,6 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 
 import { tmpdir } from './helpers/scratch.js';
 import { join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
-import { handleLifecycle } from '../targets/memory.js';
 
 let adapters = {};
 try { adapters = await import('../targets/memory.js'); } catch { /* RED: adapter absent */ }
@@ -22,11 +20,9 @@ function repo() {
   return cwd;
 }
 
-test('memory support is explicit and Cursor is assisted because start is fire-and-forget', () => {
-  assert.deepEqual(adapters.MEMORY_TARGETS, {
-    claude: 'full', codex: 'full', cursor: 'assisted', deepseek: 'full', gemini: 'full', opencode: 'full',
-  });
-  assert.equal(adapters.memoryModeFor('windsurf'), 'unsupported');
+test('memory support is explicit: the three assistants with a lifecycle, and none for antigravity', () => {
+  assert.deepEqual(adapters.MEMORY_TARGETS, { claude: 'full', codex: 'full', gemini: 'full' });
+  assert.equal(adapters.memoryModeFor('antigravity'), 'unsupported');
 });
 
 test('each supported target wires only ignored project-local files with no network code', () => {
@@ -70,31 +66,6 @@ test('a JSON config with a non-list hook event degrades without throwing or rewr
   assert.equal(readFileSync(config, 'utf8'), before);
 });
 
-test('an OpenCode plugin with a coincidental export name is user-owned without the marker', () => {
-  const cwd = repo();
-  const plugin = join(cwd, '.opencode', 'plugins', 'rsc-memory.js');
-  mkdirSync(join(cwd, '.opencode', 'plugins'), { recursive: true });
-  writeFileSync(plugin, 'export const RscMemoryPlugin = () => ({ mine: true });\n');
-  const before = readFileSync(plugin, 'utf8');
-  const result = adapters.wireMemory('opencode', cwd);
-  assert.equal(result.mode, 'degraded');
-  assert.equal(result.reason, 'plugin-collision');
-  adapters.unwireMemory('opencode', cwd);
-  assert.equal(readFileSync(plugin, 'utf8'), before);
-});
-
-test('a user-owned Cursor memory rule is treated as a collision and survives unwire', () => {
-  const cwd = repo();
-  const rule = join(cwd, '.cursor', 'rules', 'rsc-memory.mdc');
-  mkdirSync(join(cwd, '.cursor', 'rules'), { recursive: true });
-  writeFileSync(rule, 'my own memory rule\n');
-  const result = adapters.wireMemory('cursor', cwd);
-  assert.equal(result.mode, 'degraded');
-  assert.equal(result.reason, 'rule-collision');
-  adapters.unwireMemory('cursor', cwd);
-  assert.equal(readFileSync(rule, 'utf8'), 'my own memory rule\n');
-});
-
 test('unwire removes only rsc entries and preserves a neighboring user hook', () => {
   const cwd = repo();
   mkdirSync(join(cwd, '.codex'), { recursive: true });
@@ -105,25 +76,4 @@ test('unwire removes only rsc entries and preserves a neighboring user hook', ()
   const body = readFileSync(config, 'utf8');
   assert.match(body, /user-hook\.mjs/);
   assert.doesNotMatch(body, /session-memory-adapter/);
-});
-
-test('the OpenCode plugin mutates the first system block before the model and keeps sessions separate', async () => {
-  const cwd = repo();
-  const result = adapters.wireMemory('opencode', cwd);
-  const plugin = result.paths.find((path) => path.endsWith('.opencode/plugins/rsc-memory.js'));
-  const body = readFileSync(plugin, 'utf8');
-  assert.match(body, /experimental\.chat\.system\.transform/);
-  assert.match(body, /output\.system\[0\]/);
-  assert.match(body, /session\.idle/);
-  assert.match(body, /experimental\.session\.compacting/);
-
-  handleLifecycle({ target: 'claude', event: 'start', native: { session_id: 'plugin-seed', cwd }, cwd });
-  writeFileSync(join(cwd, 'README.md'), 'changed\n');
-  handleLifecycle({ target: 'claude', event: 'edit', native: { session_id: 'plugin-seed', cwd }, cwd });
-  const module = await import(`${pathToFileURL(plugin).href}?test=${Date.now()}`);
-  const hooks = await module.RscMemoryPlugin({ directory: cwd, worktree: cwd });
-  const output = { system: ['base system'] };
-  await hooks['experimental.chat.system.transform']({ sessionID: 'plugin-destination' }, output);
-  assert.equal(output.system.length, 1);
-  assert.match(output.system[0], /exact continuation/);
 });

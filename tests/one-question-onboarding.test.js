@@ -18,7 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'scripts', 'rsc.js');
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', input: '' });
 const BASE = ['onboard', '--target', 'claude', '--technical-level', 'non-technical',
-  '--project-kind', 'operations', '--goal', 'Llevar la facturación'];
+  '--project-kind', 'software', '--software-scope', 'small', '--goal', 'Llevar la facturación'];
 function project() {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-oneq-'));
   execFileSync('git', ['init', '-q'], { cwd });
@@ -38,9 +38,9 @@ const receipt = (cwd) => JSON.parse(readFileSync(join(cwd, '.rsc.json'), 'utf8')
 
 test('the record no longer knows the accompaniment dial', () => {
   assert.equal(ONBOARDING_VALUES.accompaniment, undefined);
-  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'nonsense', projectKind: 'operations', goal: 'Ops', targets: ['claude'] });
+  const record = normalizeOnboarding({ technicalLevel: 'mixed', accompaniment: 'nonsense', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['claude'] });
   assert.equal('accompaniment' in record, false, 'ignored, not validated and not recorded');
-  assert.ok(!missingOnboardingFields({ technicalLevel: 'mixed', projectKind: 'operations', goal: 'Ops', targets: ['claude'] }).includes('accompaniment'));
+  assert.ok(!missingOnboardingFields({ technicalLevel: 'mixed', projectKind: 'software', softwareScope: 'small', goal: 'Ops', targets: ['claude'] }).includes('accompaniment'));
 });
 
 test('onboard without --accompaniment produces a plan, and nothing suggests the flag back', { timeout: 300000 }, () => {

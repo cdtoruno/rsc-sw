@@ -90,12 +90,11 @@ ${HOW_TO_UPDATE}
   return out;
 }
 
-// What each assistant's session-start hook accepts. Codex and Gemini take Claude's shape; Cursor has
-// its own field names. Plain text for an agent that runs this by hand.
+// What each assistant's session-start hook accepts. Codex and Gemini take Claude's shape. Plain text
+// for an agent that runs this by hand.
 export function hookOutput(target, notice) {
   if (!notice) return target === 'agent' ? '' : '{}';
   if (target === 'agent') return notice;
-  if (target === 'cursor') return JSON.stringify({ additional_context: notice });
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: notice } });
 }
 

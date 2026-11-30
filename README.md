@@ -233,9 +233,9 @@ refusal before a commit on a closed `main`, a confirmation before destructive co
 to write the feature document before the first code edit. Every refusal says how to carry on. The
 rules only see what the **agent** runs; a person committing in their own terminal is never touched.
 
-> **Limit, stated plainly.** Those guards run in **Claude Code**. In Codex, Gemini, Cursor and
-> OpenCode the same rules travel in the skills and the session memory. They are followed, but no hook
-> enforces them.
+> **Limit, stated plainly.** Those guards run in **Claude Code**. In Codex, Gemini and Antigravity
+> the same rules travel in the skills (and, where it exists, the session memory). They are followed,
+> but no hook enforces them.
 
 ### Working as a team
 
@@ -279,7 +279,7 @@ new    · clones main    has it all after the first message
 - **It never** pushes to `main`, pushes your code, brings in anybody else's code, syncs your personal
   `user-profile.md`, or overwrites a file you are editing.
 
-It runs in the turn hooks of Claude Code, Codex, Gemini, Cursor, OpenCode and DeepSeek Harness. It is
+It runs in the turn hooks of Claude Code, Codex and Gemini. It is
 a **project** switch: if one person stopped sending, the rest would stop seeing their work.
 
 #### Sharing the harness through git
@@ -323,8 +323,7 @@ Claude Code a commit on a closed `main` is still refused. It is saved as `gitPer
 | Claude Code | `.claude/settings.json` → `permissions.allow` (force-push under `ask`) |
 | Codex | `.codex/rules/rsc-git.rules` (force-push → `prompt`) |
 | Gemini | `.gemini/settings.json` → `tools.allowed` |
-| OpenCode | `opencode.json`: the `permissions` list on OpenCode 2, `permission.bash` on 1.x. An `opencode.jsonc` is never rewritten; rsc prints the rules to paste. |
-| Cursor, DeepSeek Harness | Not covered: neither has a safe per-command allow list. |
+| Antigravity | Not covered: it has no per-command allow list. |
 
 `rsc git-permissions status | on | off` explains, per assistant, what rsc controls and what is left
 to the assistant.
@@ -335,9 +334,8 @@ On supported local targets, rsc checkpoints observable repository state (branch,
 changed paths, commits, SDD status) and injects it before the first action of a new session in the
 same checkout.
 
-- **Full:** Claude Code, Codex, Gemini CLI, OpenCode and DeepSeek Harness. Codex asks you to trust the
-  project hook once with `/hooks`.
-- **Assisted:** Cursor desktop, through an always-on rule that reads before acting.
+- **Full:** Claude Code, Codex and Gemini CLI. Codex asks you to trust the project hook once with
+  `/hooks`. Antigravity has no session lifecycle to hook, so it gets none.
 - **Never cloud:** the memory runtime makes no network request.
 
 The journal never stores prompts, responses, tool output, file contents or secrets. It stays in a
@@ -372,71 +370,32 @@ to other people (emails, posts, READMEs) goes through `unslop`, so it sounds lik
 
 ## Supported assistants
 
-The real files land once in `.rsc/skills/<id>/`; each assistant gets a symlink or a converted file.
-The wizard asks which ones; `--target a,b` does it non-interactively.
+rsc-sw supports four assistants: Claude Code, Codex, Gemini CLI and Antigravity. The real files land
+once in `.rsc/skills/<id>/`; each assistant gets a symlink. The wizard asks which ones; `--target a,b`
+does it non-interactively.
 
 | Target | Skill destination (→ `.rsc/skills/<id>/`) | Always-on detector |
 | --- | --- | --- |
 | `claude` | `.claude/skills/<id>/` → symlink (copy on Windows) | SessionStart hook in `.claude/settings.json` |
 | `codex` | `.codex/rsc/<id>/` → symlink | block in `AGENTS.md` |
-| `copilot` | `.github/rsc/<id>/` → symlink | block in `.github/copilot-instructions.md` |
-| `cursor` | `.cursor/rules/<id>.mdc` (converted) | always-apply rule |
 | `gemini` | `.gemini/rsc/<id>/` → symlink | block in `GEMINI.md` |
-| `windsurf` | `.windsurf/rsc/<id>/` → symlink | rule in `.windsurf/rules/rsc-suggest.md` |
-| `cline` | `.clinerules/rsc/<id>/` → symlink | rule in `.clinerules/rsc-suggest.md` |
 | `antigravity` | `.agents/skills/<id>/` → symlink (discovered natively) | block in `GEMINI.md` |
-| `zed` | `.zed/rsc/<id>/` → symlink | block in `AGENTS.md` |
-| `continue` | `.continue/rsc/<id>/` → symlink | rule in `.continue/rules/rsc-suggest.md` |
-| `roo` | `.roo/rsc/<id>/` → symlink | rule in `.roo/rules/rsc-suggest.md` |
-| `amp` | `.amp/rsc/<id>/` → symlink | block in `AGENTS.md` |
-| `opencode` | `.opencode/rsc/<id>/` → symlink | block in `AGENTS.md` |
-| `deepseek` | `.dsh/skills/<id>/` → symlink (discovered natively) | block in `AGENTS.md` |
-| `pi` | `.pi/skills/<id>/` → symlink (copy on Windows; discovered natively) | block in Pi's selected project context file |
-| `jules` | `.jules/rsc/<id>/` → symlink | block in `AGENTS.md` |
-| `junie` | `.junie/rsc/<id>/` → symlink | block in `.junie/guidelines.md` |
-| `kiro` | `.kiro/rsc/<id>/` → symlink | doc in `.kiro/steering/rsc-suggest.md` |
-| `aider` | `.aider/rsc/<id>/` → symlink | block in `CONVENTIONS.md` |
 
-> `codex`, `zed`, `amp`, `opencode`, `deepseek` and `jules` share one root `AGENTS.md`; the block is
-> written once. Pi shares it when that is the context file its native loader selects.
->
-> `gemini` and `antigravity` share one root `GEMINI.md` the same way. A project installed with the
-> old `.antigravity/` layout is not migrated: retire that target, then add `antigravity` again.
-
-> **DeepSeek Harness** (`dsh`) has no project-level hooks, so once per machine rsc adds one marked
-> block to `~/.dsh/cordis.patch.yml` that runs the hooks of whichever project the session is in.
-> Restart dsh once after the first install; delete the block to turn it off.
-
-> **Pi:** select `--target pi` during onboarding, then run `/reload` in Pi to discover the
-> installed skills. Invoke one explicitly with `/skill:<id>`. Pi loads project resources after
-> project trust is granted; rsc preserves your `.pi/settings.json` and extensions.
-> This target uses Pi's [native skills and context files](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/configuration.md).
-> Its [context loader](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/resource-loader.ts)
-> selects the first readable file in this order: `AGENTS.override.md`, `AGENTS.md`, `AGENTS.MD`,
-> `CLAUDE.md`, `CLAUDE.MD`. rsc adds its marked block to that file, preserving your instructions;
-> it creates `AGENTS.md` only when none exists. If a new override hides the block, doctor reports
-> the missing wiring and sync writes the block into the selected file.
-> It does not install a custom extension, subagents, automatic session-memory hooks, or tool guards.
-> Pi has no built-in subagents; skills that require independent reviewers need an external review.
-> The instructions request an update check on the first turn, as for other targets without a wired session hook.
+> `gemini` and `antigravity` share one root `GEMINI.md`; the block is written once. A project
+> installed with the old `.antigravity/` layout is not migrated: retire that target, then add
+> `antigravity` again.
 
 | Targets | Stack agents | Native commands | Session memory |
 | --- | --- | --- | --- |
 | Claude Code | yes | agent + memory entries | full |
 | Codex | yes | no separate surface | full after `/hooks` trust |
-| Cursor desktop | yes | yes | assisted |
-| Gemini CLI, OpenCode | yes | yes | full |
-| DeepSeek Harness | unsupported | unsupported | full (machine bridge) |
-| Pi | unsupported | native `/skill:<id>` (no generated command files) | unsupported |
-| GitHub Copilot | yes | yes | unsupported |
-| Junie, Kiro | yes | unsupported | unsupported |
-| Windsurf, Cline, Roo | unsupported | yes | unsupported |
-| Antigravity, Zed, Continue, Amp, Jules, Aider | unsupported | unsupported | unsupported |
+| Gemini CLI | yes | yes | full |
+| Antigravity | unsupported | unsupported | unsupported |
 
 `manifest.json` is the generated public inventory: 34 agents (5 base + 29 selective specialists) and
 53 command entries (20 fixed + 33 stack aliases). Unsupported means rsc writes nothing for that
-surface. Generated agents carry no `model:` on OpenCode, so they use the session's model; pin one for
-the team with `rsc agent-model <target> <model>`. If you edit a generated agent, `rsc sync` keeps your
+surface. Generated agents carry the tier model; pin another for the team with
+`rsc agent-model <target> <model>`, or `inherit` to use the session's. If you edit a generated agent, `rsc sync` keeps your
 file, and `rsc agents reset <name>` takes rsc's version back after a backup.
 
 ---
@@ -461,7 +420,7 @@ rsc knowledge-sync status | off      # the shared knowledge exchange
 rsc git-permissions status | on | off
 
 # Agents and review
-rsc agent-model opencode inherit     # agents use the session's model
+rsc agent-model gemini inherit       # agents use the session's model
 rsc agents status | reset <name>     # installed agents, and the ones you edited
 rsc review consolidate c.md s.md t.md  # merge reviewer findings; serious ones go to finding-verifier
 
@@ -667,7 +626,7 @@ The harness is built on ten principles. Three of them shape everything else:
 - **Friction proportional to risk.** Silence for the trivial, ceremony only where failure is
   expensive. A harness that nags on harmless work gets switched off.
 
-**Known limits, stated openly:** the hard guards run only in Claude Code; OpenCode 2 and Windows have
+**Known limits, stated openly:** the hard guards run only in Claude Code; Windows has
 had less real-world testing than macOS and Linux; and the session memory is local by design, never
 cloud.
 

@@ -1,13 +1,10 @@
-// #298 — an OpenCode user who alternates a local Qwen with OpenAI models found three things in the
-// agents rsc generated: a `model:` pinned to Anthropic, `tool: true` grants that loosened a stricter
-// project permission policy, and hand edits that the next `rsc sync` would silently overwrite.
+// #298 — a user who alternates models found two things in the agents rsc generated: a `model:` they
+// could not choose, and hand edits that the next `rsc sync` would silently overwrite. (rsc-sw ships
+// four assistants; OpenCode, where #298 was reported, is retired, so Gemini carries these checks.)
 //
-// 1. OpenCode agents inherit the session model unless the PROJECT pins one (`agentModels` in .rsc.json,
-//    `rsc agent-model <target> <model|inherit|status>`). The mechanism is generic; only the default
-//    differs per target (inherit on opencode, the tier model elsewhere).
-// 2. OpenCode agents never GRANT a tool. A role whose declared tools lack a capability gets a `false`
-//    for it — a restriction can only tighten the user's policy, never loosen it.
-// 3. A generated agent the user edited survives sync, is reported, and `rsc agents reset` takes rsc's
+// 1. Agents carry the tier model unless the PROJECT pins one (`agentModels` in .rsc.json,
+//    `rsc agent-model <target> <model|inherit|status>`), or asks them to inherit the session's.
+// 2. A generated agent the user edited survives sync, is reported, and `rsc agents reset` takes rsc's
 //    version back after keeping a copy of theirs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,23 +34,14 @@ const cli = (cwd, ...args) => spawnSync(process.execPath, [join(ROOT, 'scripts',
 
 // ------------------------------------------------------------------ A. the model
 
-test('i298 · an OpenCode agent carries no model by default: it inherits the session model', () => {
-  const cwd = tmp('inherit');
-  writeAgents('opencode', cwd, 'balanced', ['developer', 'go-reviewer']);
-  for (const name of ['developer', 'go-reviewer']) {
-    const text = read(agentPath('opencode', cwd, name));
-    assert.doesNotMatch(text, /^model:/m, `${name}: no pinned model`);
-    assert.doesNotMatch(text, /anthropic/i, `${name}: nothing Anthropic-specific`);
-    assert.match(text, /^mode: subagent$/m, `${name}: still a subagent`);
-  }
-});
-
-test('i298 · a project pin in .rsc.json agentModels is what OpenCode agents carry', () => {
+test('i298 · a project pin in .rsc.json agentModels is what Gemini agents carry', () => {
   const cwd = tmp('pin');
-  writeManifest(cwd, { version: 1, targets: ['opencode'], skills: [], agents: [], agentModels: { opencode: 'openai/gpt-5' } });
-  assert.deepEqual(readManifest(cwd).agentModels, { opencode: 'openai/gpt-5' }, 'the key round-trips');
-  writeAgents('opencode', cwd, 'balanced', ['developer']);
-  assert.match(read(agentPath('opencode', cwd, 'developer')), /^model: openai\/gpt-5$/m);
+  writeAgents('gemini', cwd, 'balanced', ['developer']);
+  assert.match(read(agentPath('gemini', cwd, 'developer')), /^model: gemini-2\.5-flash$/m, 'unpinned: the tier model');
+  writeManifest(cwd, { version: 1, targets: ['gemini'], skills: [], agents: [], agentModels: { gemini: 'gemini-2.5-pro' } });
+  assert.deepEqual(readManifest(cwd).agentModels, { gemini: 'gemini-2.5-pro' }, 'the key round-trips');
+  writeAgents('gemini', cwd, 'balanced', ['developer']);
+  assert.match(read(agentPath('gemini', cwd, 'developer')), /^model: gemini-2\.5-pro$/m);
 });
 
 test('i298 · the mechanism is generic: other targets keep their tier model unless pinned or set to inherit', () => {
@@ -69,77 +57,60 @@ test('i298 · the mechanism is generic: other targets keep their tier model unle
 
 test('i298 · a model value that could inject frontmatter is ignored, not written', () => {
   const cwd = tmp('inject');
-  writeManifest(cwd, { version: 1, targets: ['opencode'], skills: [], agents: [], agentModels: { opencode: 'x\ntools:\n  bash: true' } });
-  writeAgents('opencode', cwd, 'balanced', ['developer']);
-  const text = read(agentPath('opencode', cwd, 'developer'));
-  assert.doesNotMatch(text, /^model:/m);
+  writeManifest(cwd, { version: 1, targets: ['gemini'], skills: [], agents: [], agentModels: { gemini: 'x\ntools:\n  bash: true' } });
+  writeAgents('gemini', cwd, 'balanced', ['developer']);
+  const text = read(agentPath('gemini', cwd, 'developer'));
+  assert.match(text, /^model: gemini-2\.5-flash$/m, 'the unsafe pin is ignored: the tier model stays');
+  assert.doesNotMatch(text, /^model: x$/m);
   assert.doesNotMatch(text, /bash: true/);
 });
 
 test('i298 · rsc agent-model pins, reports and goes back to inherit, re-rendering the agents', async () => {
   const cwd = repo('cli-model');
-  await applyInstall({ skillIds: ['suggest'], target: 'opencode', home: cwd, cwd });
-  const dev = agentPath('opencode', cwd, 'developer');
-  assert.doesNotMatch(read(dev), /^model:/m);
+  await applyInstall({ skillIds: ['suggest'], target: 'gemini', home: cwd, cwd });
+  const dev = agentPath('gemini', cwd, 'developer');
+  assert.match(read(dev), /^model: gemini-2\.5-flash$/m);
 
-  let r = cli(cwd, 'agent-model', 'opencode', 'openai/gpt-5');
+  let r = cli(cwd, 'agent-model', 'gemini', 'gemini-2.5-pro');
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.deepEqual(readManifest(cwd).agentModels, { opencode: 'openai/gpt-5' });
-  assert.match(read(dev), /^model: openai\/gpt-5$/m, 'the pin reaches the agent files at once');
+  assert.deepEqual(readManifest(cwd).agentModels, { gemini: 'gemini-2.5-pro' });
+  assert.match(read(dev), /^model: gemini-2\.5-pro$/m, 'the pin reaches the agent files at once');
 
-  r = cli(cwd, 'agent-model', 'opencode', 'status');
+  r = cli(cwd, 'agent-model', 'gemini', 'status');
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /openai\/gpt-5/);
+  assert.match(r.stdout, /gemini-2\.5-pro/);
 
-  r = cli(cwd, 'agent-model', 'opencode', 'inherit');
+  r = cli(cwd, 'agent-model', 'gemini', 'inherit');
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.doesNotMatch(read(dev), /^model:/m, 'inherit removes the pin from the file');
-  assert.equal(readManifest(cwd).agentModels?.opencode, undefined, 'inherit is opencode\'s default, so nothing is stored');
+  assert.equal(readManifest(cwd).agentModels?.gemini, 'inherit', 'inherit is not gemini\'s default, so it is stored');
 
-  r = cli(cwd, 'agent-model', 'opencode', 'bad model\nx');
+  r = cli(cwd, 'agent-model', 'gemini', 'bad model\nx');
   assert.notEqual(r.status, 0, 'an unsafe value is refused');
 });
 
 test('i298 · the pin survives every writeManifest path (recordInManifest on a later install)', async () => {
   const cwd = repo('survive');
-  await applyInstall({ skillIds: ['suggest'], target: 'opencode', home: cwd, cwd });
-  writeManifest(cwd, { ...readManifest(cwd), agentModels: { opencode: 'openai/gpt-5' } });
-  await syncInstalled({ target: 'opencode', home: cwd, cwd });
-  assert.deepEqual(readManifest(cwd).agentModels, { opencode: 'openai/gpt-5' });
-  assert.match(read(agentPath('opencode', cwd, 'developer')), /^model: openai\/gpt-5$/m);
+  await applyInstall({ skillIds: ['suggest'], target: 'gemini', home: cwd, cwd });
+  writeManifest(cwd, { ...readManifest(cwd), agentModels: { gemini: 'gemini-2.5-pro' } });
+  await syncInstalled({ target: 'gemini', home: cwd, cwd });
+  assert.deepEqual(readManifest(cwd).agentModels, { gemini: 'gemini-2.5-pro' });
+  assert.match(read(agentPath('gemini', cwd, 'developer')), /^model: gemini-2\.5-pro$/m);
 });
 
-// ------------------------------------------------------------------ B. permissions
-
-test('i298 · OpenCode never grants a tool: a reviewer gets only false overrides, the developer no tools block', () => {
-  const cwd = tmp('perms');
-  const names = allAgentNames();
-  writeAgents('opencode', cwd, 'balanced', names);
-  for (const name of names) {
-    assert.doesNotMatch(read(agentPath('opencode', cwd, name)), /:\s*true\b/, `${name}: no grant`);
-  }
-  const reviewer = read(agentPath('opencode', cwd, 'go-reviewer'));
-  assert.match(reviewer, /^tools:\n {2}edit: false\n {2}write: false\n {2}patch: false\n {2}bash: false$/m);
-  assert.doesNotMatch(reviewer, /^ {2}(read|search):/m, 'read/search need nothing: the project policy decides');
-  assert.doesNotMatch(read(agentPath('opencode', cwd, 'developer')), /^tools:/m, 'developer inherits');
-  assert.doesNotMatch(read(agentPath('opencode', cwd, 'go-build-resolver')), /^tools:/m, 'edit+shell role inherits');
-  // spec-miner declares edit but not shell: it may edit, it is not handed a shell it never asked for.
-  assert.match(read(agentPath('opencode', cwd, 'spec-miner')), /^tools:\n {2}bash: false\n---$/m);
-});
-
-// ------------------------------------------------------------------ C. overrides survive sync
+// ------------------------------------------------------------------ B. overrides survive sync
 
 test('i298 · an agent the user edited survives sync, and sync says so', async () => {
   const cwd = repo('edited');
-  await applyInstall({ skillIds: ['suggest'], target: 'opencode', home: cwd, cwd });
-  const dev = agentPath('opencode', cwd, 'developer');
+  await applyInstall({ skillIds: ['suggest'], target: 'gemini', home: cwd, cwd });
+  const dev = agentPath('gemini', cwd, 'developer');
   const mine = read(dev).replace('You are the **developer**', 'You are MY developer');
   writeFileSync(dev, mine);
-  const result = await syncInstalled({ target: 'opencode', home: cwd, cwd });
+  const result = await syncInstalled({ target: 'gemini', home: cwd, cwd });
   assert.equal(read(dev), mine, 'the user edit is kept');
   assert.deepEqual(result.keptAgents?.map((k) => k.name), ['developer']);
   // and through the CLI the person reads it, with the way back
-  const r = cli(cwd, 'sync', '--target', 'opencode');
+  const r = cli(cwd, 'sync', '--target', 'gemini');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /kept your edited agent developer/);
   assert.match(r.stdout, /rsc agents reset developer/);
@@ -156,21 +127,21 @@ test('i298 · an untouched agent still follows rsc (a digest match is rsc\'s own
 
 test('i298 · a legacy file without a digest that differs is kept; one rsc itself wrote is upgraded', () => {
   const cwd = tmp('legacy');
-  const dev = agentPath('opencode', cwd, 'developer');
+  const dev = agentPath('gemini', cwd, 'developer');
   mkdirSync(dirname(dev), { recursive: true });
   writeFileSync(dev, '---\nname: developer\ndescription: "mine"\n---\nmy own words\n');
-  const res = reconcileAgents('opencode', cwd, 'balanced', ['developer'], ['developer']);
+  const res = reconcileAgents('gemini', cwd, 'balanced', ['developer'], ['developer']);
   assert.match(read(dev), /my own words/);
   assert.deepEqual(res.kept.map((k) => k.name), ['developer']);
 
-  // What rsc 3.0.8 wrote for OpenCode (pinned Anthropic model, `tool: true` map) is rsc's, not the
-  // user's: recognised and replaced, so the fix reaches existing installs without a reset.
-  const old = agentPath('opencode', cwd, 'go-reviewer');
-  const body = read(join(ROOT, 'tests', 'fixtures', 'i298-opencode-go-reviewer-3.0.8.md'));
-  writeFileSync(old, body);
-  const res2 = reconcileAgents('opencode', cwd, 'balanced', ['go-reviewer'], ['go-reviewer']);
+  // A file rsc rendered (here at the other tier) with no digest to vouch for it is rsc's, not the
+  // user's: recognised and replaced, so an upgrade reaches existing installs without a reset.
+  writeAgents('gemini', cwd, 'heavy', ['go-reviewer']);
+  const old = agentPath('gemini', cwd, 'go-reviewer');
+  rmSync(join(cwd, '.rsc', 'agent-digests.json'), { force: true });
+  const res2 = reconcileAgents('gemini', cwd, 'balanced', ['go-reviewer'], ['go-reviewer']);
   assert.deepEqual(res2.kept, []);
-  assert.doesNotMatch(read(old), /anthropic|: true/);
+  assert.match(read(old), /^model: gemini-2\.5-flash$/m);
 });
 
 test('i298 · an edited agent that is no longer desired is not deleted either', () => {
@@ -190,24 +161,24 @@ test('i298 · an edited agent that is no longer desired is not deleted either', 
 
 test('i298 · rsc agents reset takes rsc\'s version back and keeps a copy of the user\'s', async () => {
   const cwd = repo('reset');
-  await applyInstall({ skillIds: ['suggest'], target: 'opencode', home: cwd, cwd });
-  const dev = agentPath('opencode', cwd, 'developer');
+  await applyInstall({ skillIds: ['suggest'], target: 'gemini', home: cwd, cwd });
+  const dev = agentPath('gemini', cwd, 'developer');
   const original = read(dev);
   writeFileSync(dev, 'edited by me\n');
-  await syncInstalled({ target: 'opencode', home: cwd, cwd });
+  await syncInstalled({ target: 'gemini', home: cwd, cwd });
   assert.equal(read(dev), 'edited by me\n');
 
-  const r = cli(cwd, 'agents', 'reset', 'developer', '--target', 'opencode');
+  const r = cli(cwd, 'agents', 'reset', 'developer', '--target', 'gemini');
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.equal(read(dev), original, 'rsc\'s version is back');
   const backups = readdirSync(join(cwd, '.rsc', 'backups'));
-  const copy = backups.map((id) => join(cwd, '.rsc', 'backups', id, 'files', '.opencode', 'agents', 'developer.md')).find(existsSync);
+  const copy = backups.map((id) => join(cwd, '.rsc', 'backups', id, 'files', '.gemini', 'agents', 'developer.md')).find(existsSync);
   assert.ok(copy, 'the user version was backed up');
   assert.equal(read(copy), 'edited by me\n');
   assert.match(r.stdout, /\.rsc\/backups\//, 'the person is told where their copy is');
 
   // after a reset the file is rsc's again: the next sync follows rsc
-  const res = await syncInstalled({ target: 'opencode', home: cwd, cwd });
+  const res = await syncInstalled({ target: 'gemini', home: cwd, cwd });
   assert.deepEqual(res.keptAgents, []);
 });
 
@@ -237,34 +208,11 @@ test('i298 · every agent target writes and protects through the same path', () 
 test('i298 · doctor names the edited agents with the way back, and the model the agents carry', async () => {
   const { doctor } = await import('../scripts/doctor.js');
   const cwd = repo('doctor');
-  await applyInstall({ skillIds: ['suggest'], target: 'opencode', home: cwd, cwd });
-  assert.equal(doctor({ target: 'opencode', cwd, home: cwd }).agentModel, 'inherit');
-  writeFileSync(agentPath('opencode', cwd, 'developer'), 'mine\n');
-  await syncInstalled({ target: 'opencode', home: cwd, cwd });
-  const report = doctor({ target: 'opencode', cwd, home: cwd });
+  await applyInstall({ skillIds: ['suggest'], target: 'gemini', home: cwd, cwd });
+  assert.equal(doctor({ target: 'gemini', cwd, home: cwd }).agentModel, 'gemini-2.5-flash');
+  writeFileSync(agentPath('gemini', cwd, 'developer'), 'mine\n');
+  await syncInstalled({ target: 'gemini', home: cwd, cwd });
+  const report = doctor({ target: 'gemini', cwd, home: cwd });
   assert.deepEqual(report.agentsEditedByYou.map((k) => k.name), ['developer']);
   assert.match(report.agentsEditedByYou[0].action, /agents reset developer/);
-});
-
-test('an agent file rsc wrote with the previous Anthropic ids is recognised as rsc\'s and upgraded', () => {
-  // The Anthropic tier ids moved to the current generation. A file an earlier release wrote, with no
-  // digest to vouch for it, must still read as rsc's — otherwise the upgrade keeps it as the user's
-  // and the project stays pinned to the old model. Both targets that render Anthropic ids, both tiers.
-  const cases = [
-    ['cursor', 'balanced', 'claude-sonnet-5-5', 'claude-sonnet-4-6'],
-    ['cursor', 'heavy', 'claude-opus-5-5', 'claude-opus-4-8'],
-    ['copilot', 'balanced', 'claude-sonnet-5-5', 'claude-sonnet-4-6'],
-    ['copilot', 'heavy', 'claude-opus-5-5', 'claude-opus-4-8'],
-  ];
-  for (const [target, tier, now, before] of cases) {
-    const cwd = tmp(`previous-ids-${target}-${tier}`);
-    writeAgents(target, cwd, tier, ['developer']);
-    const dev = agentPath(target, cwd, 'developer');
-    assert.match(read(dev), new RegExp(now), `${target}/${tier}`);
-    writeFileSync(dev, read(dev).replace(now, before));
-    rmSync(join(cwd, '.rsc', 'agent-digests.json'), { force: true });
-    const res = reconcileAgents(target, cwd, tier, ['developer'], ['developer']);
-    assert.deepEqual(res.kept, [], `${target}/${tier}: the old rsc file must not be kept as the user's`);
-    assert.match(read(dev), new RegExp(now), `${target}/${tier}`);
-  }
 });

@@ -77,7 +77,7 @@ test('a newer release of the same major is announced, and nothing is launched or
 
 // --- the operational inventory -------------------------------------------------------------------
 
-const TARGETS = ['claude', 'codex', 'gemini', 'cursor', 'opencode'];
+const TARGETS = ['claude', 'codex', 'gemini', 'antigravity'];
 const SKILLS = ['suggest', 'worktrees', 'implement', 'specify', 'ship', 'review', 'asdd', 'harness', 'tasks', 'ftd'];
 
 /**
@@ -116,7 +116,7 @@ async function installEverywhere(root) {
   for (const target of TARGETS) await applyInstall({ cwd: root, home: root, target, skillIds: SKILLS });
 }
 
-test('a clean install for five assistants leaves no instruction or lookup that reaches upstream', async () => {
+test('a clean install for the four assistants leaves no instruction or lookup that reaches upstream', async () => {
   const root = project('rsc-sw-inventory-');
   const own = '# My notes\nWe used to run `npx @ericrisco/rsc sync` here.\n';
   writeFileSync(join(root, 'README.md'), own);
@@ -129,7 +129,8 @@ test('a clean install for five assistants leaves no instruction or lookup that r
   }
   assert.ok(files.some((f) => f.startsWith('.claude/commands/')), 'commands are in the inventory');
   assert.ok(files.some((f) => f.startsWith('.claude/agents/')), 'agents are in the inventory');
-  assert.ok(files.some((f) => f.startsWith('.opencode/plugins/')), 'plugins are in the inventory');
+  for (const hooks of ['.codex/hooks.json', '.gemini/settings.json']) assert.ok(files.includes(hooks), `hook config ${hooks} is in the inventory`);
+  assert.ok(files.some((f) => f.startsWith('.agents/skills/')), 'antigravity skills are in the inventory');
   assert.deepEqual(upstreamHits(root, files), [], 'no operational file names the upstream package or registry');
   assert.equal(readFileSync(join(root, 'README.md'), 'utf8'), own, "the user's own README is left exactly as it was");
 });

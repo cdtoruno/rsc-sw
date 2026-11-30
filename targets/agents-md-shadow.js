@@ -3,7 +3,7 @@
 // THE DEFECT. rsc delivers its always-on layer through two different surfaces, one per
 // assistant family:
 //   - Claude Code  → a SessionStart hook (targets/claude.js) that PRINTS suggest's body.
-//   - AGENTS.md family (codex, opencode, amp, jules, zed) → the body is written INTO the
+//   - AGENTS.md (codex) → the body is written INTO the
 //     root AGENTS.md between markers (targets/_md-block.js).
 // Wiring both in one project is an ordinary install — this repo's own workspace does it.
 // Until Claude Code 2.1.277 the two never met, because Claude Code did not read AGENTS.md.

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { handleLifecycle, contextFromNativeOutput } from '../targets/memory.js';
 
-const TARGETS = ['claude', 'codex', 'cursor', 'gemini', 'opencode'];
+const TARGETS = ['claude', 'codex', 'gemini'];
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 function repo() {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-cross-memory-'));
@@ -19,9 +19,7 @@ function repo() {
   return cwd;
 }
 
-const native = (target, sessionId, cwd) => target === 'opencode'
-  ? { sessionID: sessionId, cwd }
-  : { session_id: sessionId, cwd, is_background_agent: false };
+const native = (target, sessionId, cwd) => ({ session_id: sessionId, cwd });
 
 test('every local source record is consumable by every local destination adapter', () => {
   for (const source of TARGETS) {
