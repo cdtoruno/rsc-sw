@@ -47,8 +47,13 @@ test('#293 · every process a hook can start is hidden on Windows', () => {
 test('#293 · no hook process goes through a shell on Windows unless nothing else can start it', () => {
   const shelled = calls().filter((c) => /shell:\s*(true|process\.platform)/.test(c.text)).map((c) => c.where);
   assert.deepEqual(shelled, [], 'an unconditional shell');
-  // The one conditional shell left: auto-update's fallback when npm's npx-cli.js is not next to node.
+});
+
+test('rsc-sw · the update notice starts no process at all, so it has no console to hide', () => {
+  // It used to launch `npx @ericrisco/rsc` in the background; rsc-sw never updates itself. Any
+  // spawn reintroduced there, with or without a shell, fails this on every platform.
   const src = readFileSync(join(fileURLToPath(DIR), 'auto-update.mjs'), 'utf8');
-  assert.match(src, /'node_modules', 'npm', 'bin', 'npx-cli\.js'/, 'npx runs through node, not npx.cmd');
-  assert.match(src, /const viaShell = !npxCli && process\.platform === 'win32';/);
+  assert.doesNotMatch(src, /child_process/, 'auto-update.mjs does not import child_process');
+  assert.deepEqual(calls().filter((c) => c.where.startsWith('targets/auto-update.mjs:')), [], 'no process call in it');
+  assert.doesNotMatch(src, /\bfetch\s*\(|registry\.npmjs\.org/, 'and no registry lookup');
 });

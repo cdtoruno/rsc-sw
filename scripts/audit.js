@@ -196,7 +196,7 @@ export function renderAuditMarkdown(report) {
   }
   if (report.summary.clean) L.push('Nothing to flag. The installed set fits the project.', '');
 
-  L.push('---', `_Advisory only. Trim with \`npx @ericrisco/rsc uninstall <id>\`. Re-run with \`npx @ericrisco/rsc audit\`._`);
+  L.push('---', `_Advisory only. Trim with \`rsc-sw uninstall <id>\`. Re-run with \`rsc-sw audit\`._`);
   return L.join('\n') + '\n';
 }
 

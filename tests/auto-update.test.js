@@ -6,12 +6,13 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-// The update notice asked, and asking depended on an agent relaying it: people kept running bugs
-// that were already fixed. Now a release in the same major installs itself in the background, and a
-// new major still asks. `.rsc/.no-auto-update` brings the question back for every release.
+// Upstream installed a release of the same major by itself, in the background, through npx. rsc-sw
+// never updates itself: it is installed from a git checkout, so the notice only says a newer version
+// exists (when a test or a mirror says so through RSC_LATEST) and how to update — refresh the
+// checkout, then `rsc-sw sync`. Nothing is launched, ever.
 //
-// `npx` is replaced by a fake that records how it was called and does what a successful sync does to
-// the one file the hook reads: it writes the new version into `.rsc/.version`.
+// The fake below is what upstream launched through RSC_AUTO_UPDATE_CMD. It records being called; every
+// test asserts it never is, and that no `.rsc/auto-update.json` is written.
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SESSION_START = join(ROOT, 'targets', 'session-start.mjs');
@@ -60,91 +61,69 @@ const state = (root) => JSON.parse(readFileSync(join(root, '.rsc', 'auto-update.
 const writeState = (root, s) => writeFileSync(join(root, '.rsc', 'auto-update.json'), JSON.stringify(s));
 const hoursAgo = (h) => new Date(Date.now() - h * 3600 * 1000).toISOString();
 
-test('a minor in the same major installs itself, at that exact version, for every declared target', () => {
+const NC2 = /rsc-sw never updates itself; to update,\s+refresh the rsc-sw checkout \(git pull there\), then run in this project:\n  rsc-sw sync/;
+function launchedNothing(root) {
+  assert.equal(waitFor(join(root, 'called.json'), 500), false, 'nothing was launched');
+  assert.equal(existsSync(join(root, '.rsc', 'auto-update.json')), false, 'no background-update state');
+  assert.equal(readFileSync(join(root, '.rsc', '.version'), 'utf8').trim(), '2.1.0', 'the install is untouched');
+}
+
+test('a minor in the same major is announced with the fork\'s update instruction, and launches nothing', () => {
   const p = project('2.1.0');
   const out = sessionStart(p, '2.2.0');
-  assert.match(out, /rsc updating/);
-  assert.match(out, /next session/);
-  assert.doesNotMatch(out, /update available/, 'nothing to ask');
-  assert.ok(waitFor(join(p.root, 'called.json')), 'the background update ran');
-  const called = JSON.parse(readFileSync(join(p.root, 'called.json'), 'utf8'));
-  assert.deepEqual(called.args, ['sync', '--target', 'claude,codex']);
-  assert.equal(called.to, '2.2.0', 'the version seen by the hook, never @latest');
-  assert.deepEqual({ from: state(p.root).from, to: state(p.root).to }, { from: '2.1.0', to: '2.2.0' });
-});
-
-test('a patch installs itself too', () => {
-  const p = project('2.1.0');
-  assert.match(sessionStart(p, '2.1.1'), /rsc updating/);
-  assert.ok(waitFor(join(p.root, 'called.json')));
-});
-
-test('the next session says once that it was updated, then stays quiet', () => {
-  const p = project('2.1.0');
-  sessionStart(p, '2.1.1');
-  assert.ok(waitFor(join(p.root, 'called.json')));
-  waitFor(join(p.root, 'never'), 300); // let the fake finish writing .version
-  assert.equal(readFileSync(join(p.root, '.rsc', '.version'), 'utf8').trim(), '2.1.1');
-  const second = sessionStart(p, '2.1.1');
-  assert.match(second, /rsc updated itself in the background, from 2\.1\.0 to 2\.1\.1/);
-  assert.doesNotMatch(sessionStart(p, '2.1.1'), /rsc updat/, 'said once');
-});
-
-test('a new major asks, and launches nothing', () => {
-  const p = project('2.1.0');
-  const out = sessionStart(p, '3.0.0');
   assert.match(out, /update available/);
-  assert.match(out, /new major version/);
-  assert.match(out, /if they say yes/);
-  assert.equal(existsSync(join(p.root, '.rsc', 'auto-update.json')), false);
+  assert.match(out, NC2);
+  assert.doesNotMatch(out, /rsc updating|installing itself|@ericrisco|npx/);
+  launchedNothing(p.root);
+});
+
+test('a patch is announced too, and launches nothing', () => {
+  const p = project('2.1.0');
+  assert.match(sessionStart(p, '2.1.1'), NC2);
+  launchedNothing(p.root);
+});
+
+test('an upstream background-update record is never reported as an update that happened', () => {
+  const p = project('2.1.0');
+  writeState(p.root, { from: '2.0.0', to: '2.1.0', startedAt: hoursAgo(1) });
+  const out = sessionStart(p, '2.1.0');
+  assert.doesNotMatch(out, /rsc updat/);
+  assert.equal(state(p.root).reported, undefined, 'the leftover record is not rewritten');
   assert.equal(waitFor(join(p.root, 'called.json'), 500), false);
 });
 
-test('with .no-auto-update every release asks, as before', () => {
+test('a new major is announced the same way, and launches nothing', () => {
+  const p = project('2.1.0');
+  const out = sessionStart(p, '3.0.0');
+  assert.match(out, /update available/);
+  assert.match(out, NC2);
+  launchedNothing(p.root);
+});
+
+test('with .no-auto-update the notice is the same: there is nothing automatic to turn off', () => {
   const p = project('2.1.0', { optOut: true });
   const out = sessionStart(p, '2.1.1');
   assert.match(out, /update available/);
   assert.doesNotMatch(out, /major/);
-  assert.equal(waitFor(join(p.root, 'called.json'), 500), false);
+  launchedNothing(p.root);
 });
 
-test('an update still running is not launched again', () => {
-  const p = project('2.1.0');
-  writeState(p.root, { from: '2.1.0', to: '2.2.0', startedAt: hoursAgo(0.01) });
-  const out = sessionStart(p, '2.2.0');
-  assert.match(out, /still installing/);
-  assert.equal(waitFor(join(p.root, 'called.json'), 500), false);
+test('an upstream "still running" or "failed" record changes nothing and launches nothing', () => {
+  for (const age of [0.01, 2, 25]) {
+    const p = project('2.1.0');
+    writeState(p.root, { from: '2.1.0', to: '2.2.0', startedAt: hoursAgo(age) });
+    const out = sessionStart(p, '2.2.0');
+    assert.match(out, NC2);
+    assert.doesNotMatch(out, /still installing|did not finish|auto-update\.log/);
+    assert.equal(waitFor(join(p.root, 'called.json'), 500), false);
+  }
 });
 
-test('a failed update falls back to asking and is not retried the same day', () => {
-  const p = project('2.1.0');
-  writeState(p.root, { from: '2.1.0', to: '2.2.0', startedAt: hoursAgo(2) });
-  const out = sessionStart(p, '2.2.0');
-  assert.match(out, /update available/);
-  assert.match(out, /did not finish/);
-  assert.match(out, /auto-update\.log/);
-  assert.equal(waitFor(join(p.root, 'called.json'), 500), false);
-});
-
-test('a failed update is retried after a day', () => {
-  const p = project('2.1.0');
-  writeState(p.root, { from: '2.1.0', to: '2.2.0', startedAt: hoursAgo(25) });
-  assert.match(sessionStart(p, '2.2.0'), /rsc updating/);
-  assert.ok(waitFor(join(p.root, 'called.json')));
-});
-
-test('a newer release than the failed one is tried at once', () => {
-  const p = project('2.1.0');
-  writeState(p.root, { from: '2.1.0', to: '2.2.0', startedAt: hoursAgo(2) });
-  assert.match(sessionStart(p, '2.2.1'), /rsc updating/);
-  assert.ok(waitFor(join(p.root, 'called.json')));
-});
-
-test('a version from the registry that is not a plain version launches nothing', () => {
+test('a version from the mirror that is not a plain version says nothing and launches nothing', () => {
   const p = project('2.1.0');
   const out = sessionStart(p, '2.2.0 && rm -rf ~');
-  assert.doesNotMatch(out, /rsc updat/);
-  assert.equal(waitFor(join(p.root, 'called.json'), 500), false);
+  assert.doesNotMatch(out, /rsc updat|update available/);
+  launchedNothing(p.root);
 });
 
 test('a current install hears nothing', () => {
@@ -161,12 +140,13 @@ const runModule = ({ root, fake }, args, latest) => spawnSync('node', [MODULE, .
   env: { ...process.env, RSC_NO_UPDATE_CHECK: '', RSC_LATEST_JSON: '', RSC_LATEST: latest, RSC_AUTO_UPDATE_CMD: JSON.stringify([process.execPath, fake]) },
 }).stdout;
 
-test('run by an agent with no hook, the module updates and says so in plain text', () => {
+test('run by an agent with no hook, the module announces in plain text and launches nothing', () => {
   const p = project('2.1.0');
   const out = runModule(p, [], '2.2.0');
-  assert.match(out, /rsc updating/);
-  assert.ok(waitFor(join(p.root, 'called.json')));
-  assert.match(runModule(project('2.1.0'), [], '2.1.0'), /up to date/);
+  assert.match(out, NC2);
+  launchedNothing(p.root);
+  // Nothing to announce: it says it never checks, instead of claiming "up to date".
+  assert.match(runModule(project('2.1.0'), [], '2.1.0'), /rsc-sw never checks for or installs updates on its own\. To update: refresh your rsc-sw checkout, then run `rsc-sw sync`\./);
 });
 
 test('as a session-start hook it answers in each assistant’s own shape', () => {

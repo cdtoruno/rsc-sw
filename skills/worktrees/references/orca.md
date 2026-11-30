@@ -20,9 +20,10 @@ preparation hooks to finish before starting implementation; use Orca's
 
 ## Rebuild the declared harness during setup
 
-The non-interactive entry point is `sync` from the new checkout. Read `catalogVersion` from its
-committed `.rsc.json`, validate it as an exact version, and invoke that version. Do not substitute
-`@latest`. For a PowerShell setup hook:
+The non-interactive entry point is `rsc-sw sync` from the new checkout. Read `catalogVersion` from
+its committed `.rsc.json`, validate it as an exact version, and check that the installed `rsc-sw`
+reports that version before syncing. Do not move the rsc-sw checkout to a newer release instead.
+For a PowerShell setup hook:
 
 ```powershell
 $manifest = Get-Content -LiteralPath .rsc.json -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -30,11 +31,13 @@ $rscVersion = $manifest.catalogVersion
 if ($rscVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
   throw 'Set an exact catalogVersion in .rsc.json before running setup.'
 }
-npx -y "@ericrisco/rsc@$rscVersion" sync
+$installed = (rsc-sw --version | Select-Object -First 1) -replace '^rsc\s+', ''
+if ($installed -ne $rscVersion) { throw "rsc-sw is $installed; this project pinned $rscVersion." }
+rsc-sw sync
 if ($LASTEXITCODE -ne 0) { throw 'Harness setup failed; do not start the agent yet.' }
 ```
 
-Use the same exact version with a preinstalled `rsc` executable if the environment disallows npx.
+`rsc-sw` comes from an rsc-sw git checkout (`npm link`); it is never fetched from npm.
 Keep credential copying and submodule setup in the project's existing Orca hooks; rsc does not
 need to read those credentials or replace those scripts.
 

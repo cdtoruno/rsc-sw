@@ -13,12 +13,12 @@ const MARK_END = '<!-- rsc-suggest:end -->';
 // The exact separator wireHook writes before an appended block, so unwireHook can take
 // back precisely what it gave and leave the rest of the file untouched.
 const SEAM = '\n\n';
-// Most assistants that read a rules file have no session-start hook, so nothing checks for a new rsc
-// on its own. The agent does it instead. Here and not in suggest's body: the body is paid on every
-// turn by every assistant, Claude Code included, which already checks from its hook.
-export const UPDATE_NOTE = '**rsc updates.** Claude Code, Codex, Gemini CLI, Cursor and OpenCode check for a new rsc on their '
-  + 'own. In any other assistant, run `node .rsc/auto-update.mjs` once on the first turn of a session and relay any '
-  + 'notice it prints in one line; "up to date" needs no mention.\n';
+// Most assistants that read a rules file have no session-start hook, so the update notice has no way
+// in on its own. The agent runs it instead. Here and not in suggest's body: the body is paid on every
+// turn by every assistant, Claude Code included, which already gets the notice from its hook.
+export const UPDATE_NOTE = '**rsc-sw updates.** rsc-sw never checks for or installs updates on its own. In an assistant '
+  + 'without a session-start hook, run `node .rsc/auto-update.mjs` once on the first turn of a session and relay any '
+  + 'notice it prints in one line. To update: refresh the rsc-sw checkout, then run `rsc-sw sync`.\n';
 
 export function writeSkill(id, fromDir, toPath) {
   return linkOrCopy(fromDir, toPath);

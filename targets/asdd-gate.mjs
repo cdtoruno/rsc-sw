@@ -165,7 +165,7 @@ function resolvePushRepository(dir, options) {
   }
   return {
     repo: null,
-    error: `Cannot inspect the worktree for Git directory "${gitDir}". Recover: check out this repository and run \`rsc spec gate --branch-check --repo <checkout>\` before pushing from that checkout.`,
+    error: `Cannot inspect the worktree for Git directory "${gitDir}". Recover: check out this repository and run \`rsc-sw spec gate --branch-check --repo <checkout>\` before pushing from that checkout.`,
   };
 }
 
@@ -462,7 +462,7 @@ export function branchCheck(
       `${best ? ` (largest still valid: ${best})` : ''}. Tier 2 is reviewed by the full panel, not by one reviewer, and a panel covers ` +
       'the commit it was recorded on: code committed after it needs the panel again (the record is self-attested, like the sello). ' +
       `Recover: run the ${required} fresh-context refuters (correctness, security, tests) on the branch, then record it — ` +
-      `\`npx @ericrisco/rsc review ledger panel ${slugs[0]}/closing --lenses correctness,security,tests${repoFlag}\` (run from ${evidence === repo ? 'the repository' : 'the workspace root'}) — and push again. ` +
+      `\`rsc-sw review ledger panel ${slugs[0]}/closing --lenses correctness,security,tests${repoFlag}\` (run from ${evidence === repo ? 'the repository' : 'the workspace root'}) — and push again. ` +
       'To turn this gate off for the project: create `.rsc/.no-asdd-gate`.'
     );
   }
@@ -479,7 +479,7 @@ export function branchCheck(
     `Branch "${branch}" is risk tier 2 (${why || 'tier 2'}): tier 2 is ASDD work, and it does not leave this machine without an approved spec. ` +
     found +
     'Recover: write the spec with the `specify` skill (the four questions: what the user can do, what result they get, what it must respect, how it proves it; ' +
-    `plus out of scope), put \`branch: ${branch}\` in its frontmatter, check it with \`npx @ericrisco/rsc spec gate <spec>\`, and push again. ` +
+    `plus out of scope), put \`branch: ${branch}\` in its frontmatter, check it with \`rsc-sw spec gate <spec>\`, and push again. ` +
     'Anything decided without the person goes to the decision queue as review-after. To turn this gate off for the project: create `.rsc/.no-asdd-gate`.'
   );
 }

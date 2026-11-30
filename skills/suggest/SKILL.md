@@ -87,9 +87,9 @@ is true, act on it **once** in the session:
 Run `npx @ericrisco/rsc doctor`, and say in one line what is wrong **as a symptom**, not as
 a cause. Then:
 
-- **Nothing built** — `.rsc.json` without `.rsc/`: a clone. Name
-  `npx @ericrisco/rsc@<catalogVersion in .rsc.json> sync`, that exact version, **never** `@latest`
-  — a release nobody here adopted is drift. Ask in one line, **keep working either way**; silence
+- **Nothing built** — `.rsc.json` without `.rsc/`: a clone. Name `rsc-sw sync`, run from a
+  checkout at the catalogVersion in .rsc.json, **never** `@latest` or newer — a release nobody
+  here adopted is drift. Ask in one line, **keep working either way**; silence
   is not a no, `.rsc/.no-harness` is.
 - Anything that only puts the harness back to what was already declared — dangling links, a
   repeated hook, a layout no version uses — say you are fixing it and run

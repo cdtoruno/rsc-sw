@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from './helpers/scratch.js';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -200,7 +200,7 @@ test('rsc add suggests close agent ids instead of exposing a raw skill error', (
   assert.doesNotMatch(`${result.stdout}\n${result.stderr}`, /ENOENT|no such file/i);
 });
 
-test('rsc upgrade --dry-run prints npm upgrade command', () => {
+test('rsc upgrade --dry-run prints the fork\'s update guide, never an npm command', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'rsc-cli-upgrade-'));
   const result = spawnSync(process.execPath, [join(ROOT, 'scripts/rsc.js'), 'upgrade', '--target', 'claude', '--dry-run'], {
     cwd,
@@ -208,6 +208,25 @@ test('rsc upgrade --dry-run prints npm upgrade command', () => {
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.stdout.includes('npm install -g @ericrisco/rsc@latest'));
-  assert.ok(result.stdout.includes('rsc sync --target claude'));
+  assert.ok(result.stdout.includes('refresh your rsc-sw checkout'), result.stdout);
+  assert.ok(result.stdout.includes('rsc-sw sync --target claude'), result.stdout);
+  assert.doesNotMatch(result.stdout, /npm install|@ericrisco\/rsc/);
+});
+
+test('rsc upgrade --global refuses with RSC_UPGRADE_UNAVAILABLE and never runs npm', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'rsc-cli-upgrade-global-'));
+  const bin = join(cwd, 'bin'); mkdirSync(bin);
+  const called = join(cwd, 'npm-called');
+  // A spy named npm, first on PATH: upstream ran `npm install -g @ericrisco/rsc@latest` here.
+  writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$@" >> ${JSON.stringify(called)}\n`); chmodSync(join(bin, 'npm'), 0o755);
+  const result = spawnSync(process.execPath, [join(ROOT, 'scripts/rsc.js'), 'upgrade', '--global', '--target', 'claude'], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) },
+  });
+
+  assert.notEqual(result.status, 0, 'refusing is a failure, not a no-op');
+  assert.match(result.stderr, /RSC_UPGRADE_UNAVAILABLE/);
+  assert.match(result.stderr, /rsc-sw sync --target claude/);
+  assert.equal(existsSync(called), false, 'npm was never called');
 });

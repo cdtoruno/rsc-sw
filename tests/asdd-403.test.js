@@ -80,7 +80,7 @@ test('a tier-2 branch with no linked spec cannot be pushed, and the denial says 
   assert.match(why, /risk tier 2 \(auth\)/);
   assert.match(why, /Recover: write the spec/);
   assert.match(why, /branch: feat\/login/);
-  assert.match(why, /rsc spec gate/);
+  assert.match(why, /rsc-sw spec gate/);
   assert.ok(guard(r, 'gh pr create --fill'), 'a PR is refused too');
 });
 

@@ -30,7 +30,9 @@ import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const PACKAGE = '@ericrisco/rsc';
+// rsc-sw is installed from a git checkout, never fetched from npm: the command is always
+// `rsc-sw sync`, and the pinned catalog version is named beside it, never inside a package spec.
+const COMMAND = 'rsc-sw sync';
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$/i;
 
 /**
@@ -179,7 +181,6 @@ function localTier(root) {
  */
 export function composeDivergence(manifest, evaluation) {
   const version = safeVersion(manifest.catalogVersion);
-  const command = version ? `npx ${PACKAGE}@${version} sync` : `npx ${PACKAGE} sync`;
   let text =
     '===== rsc =====\n' +
     'This project declares a harness that no longer matches what is built here — someone changed\n' +
@@ -206,7 +207,8 @@ export function composeDivergence(manifest, evaluation) {
   return (
     text +
     'ACTION: mention it in one line and carry on with what the user asked. To converge, run:\n' +
-    `  ${command}\n` +
+    `  ${COMMAND}\n` +
+    (version ? `(from an rsc-sw checkout at catalog ${version}, the version this project pinned)\n` : '') +
     '===============\n'
   );
 }
@@ -232,13 +234,12 @@ export function composeOffer(manifest) {
   // accepting an install on a repo they just cloned is entitled to read the exact thing first
   // (spec AC#21). No pin is itself a fact worth showing, not a blank to fill in.
   //
-  // And it has to be IN THE COMMAND, not only in the prose above it. `npx @ericrisco/rsc sync`
-  // resolves to the latest published package, so an offer phrased that way hands a clone whatever
-  // shipped since — the exact divergence the pin exists to prevent, introduced by the feature meant
-  // to honour it. Pinned, the command is reproducible three months from now (spec AC#6).
+  // And it has to be next to THE COMMAND, not only in the prose above it. `rsc-sw sync` installs
+  // whatever the checkout on this machine carries, so an offer that does not name the pin hands a
+  // clone whatever that checkout moved to since — the exact divergence the pin exists to prevent.
+  // Named, the person can check `rsc-sw --version` before running it (spec AC#6).
   const version = safeVersion(manifest.catalogVersion);
-  const pin = version ? `${PACKAGE}@${version}` : `${PACKAGE} (no version pinned)`;
-  const command = version ? `npx ${PACKAGE}@${version} sync` : `npx ${PACKAGE} sync`;
+  const pin = version ? `rsc-sw catalog ${version}` : 'rsc-sw (no version pinned)';
   const count = manifest.skills.length;
   const own = manifest.own.length ? `, plus ${manifest.own.length} written by the team (never overwritten)` : '';
   return {
@@ -255,9 +256,12 @@ export function composeOffer(manifest) {
       'ACTION: ask the user whether to build it, in one line, and continue with their request\n' +
       'either way — this must not hold up what they asked for. If there is nobody to ask (CI, an\n' +
       'unattended run), do NOT install: say it is missing and carry on. On a yes, run EXACTLY:\n' +
-      `  ${command}\n` +
-      '(the version is the one this project pinned. Do not substitute `@latest`: a release nobody\n' +
-      ' on this team adopted is not an upgrade, it is two people quietly drifting apart.)\n' +
+      `  ${COMMAND}\n` +
+      (version
+        ? `(from an rsc-sw checkout at catalog ${version}, the one this project pinned; \`rsc-sw --version\`\n` +
+          ' shows it. Do not update the checkout first: a release nobody on this team adopted is not an\n' +
+          ' upgrade, it is two people quietly drifting apart.)\n'
+        : '(no catalog version is pinned: the rsc-sw checkout on this machine decides what is installed.)\n') +
       "On a no, create .rsc/.no-harness so this is not offered again on this machine.\n" +
       '===============\n',
   };
@@ -367,7 +371,7 @@ function remindOnProtectedAction(root) {
   if (manifest.state !== 'declared') return;
   if (alreadyReminded(root)) return;
   const version = safeVersion(manifest.catalogVersion);
-  const pin = version ? `@${version}` : '';
+  const pin = version ? ` (from an rsc-sw checkout at catalog ${version})` : '';
   // The envelope, not bare stdout. A `PreToolUse` hook's plain stdout is transcript-only, so the one
   // message this path is allowed to send would have gone to a place nobody looks. Every sibling guard
   // in this repo already wraps its output this way. And no `permissionDecision`: informing someone is
@@ -378,7 +382,7 @@ function remindOnProtectedAction(root) {
       additionalContext:
         `rsc: you are about to ${hit.what}, and this project's checks for that are not built on ` +
         'this machine. Nothing is blocked, and this is the last time it will be mentioned. ' +
-        `To build them: npx ${PACKAGE}${pin} sync`,
+        `To build them: ${COMMAND}${pin}`,
     },
   }));
 }

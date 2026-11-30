@@ -53,6 +53,11 @@ function writeBaseVersions(cwd, versions) {
   writeFileSync(baseVersionsFile(cwd), JSON.stringify(versions, null, 2) + '\n');
 }
 
+// What the fork changes in a materialized base (every upstream `npx @ericrisco/rsc` becomes
+// `rsc-sw`). Part of the stamp so a base written by upstream at the same version (`4.2.1:rsc`,
+// `4.2.1:npx`) never matches it, and is refreshed once by the first sync.
+const MATERIALIZATION = 'sw1';
+
 // Materialize the real skill files into the project-local base. Copied once and reused;
 // when the recorded base version for THIS skill differs from the CLI version, the base is
 // re-copied so a reinstall/sync actually updates content. Tracked per skill (see
@@ -62,7 +67,7 @@ function writeBaseVersions(cwd, versions) {
 function ensureBase(id, cwd, baseVersions) {
   const dest = baseDir(id, cwd);
   const local = installedCli();
-  const stamp = `${CLI_VERSION}:${local ? 'rsc' : 'npx'}`;
+  const stamp = `${CLI_VERSION}:${MATERIALIZATION}:${local ? 'local' : 'absent'}`;
   const stale = baseVersions[id] !== stamp;
   if (stale && existsSync(dest)) rmSync(dest, { recursive: true, force: true });
   if (!existsSync(dest)) {

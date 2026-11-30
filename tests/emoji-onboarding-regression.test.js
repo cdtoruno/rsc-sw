@@ -36,10 +36,9 @@ function printedArgs(text, prefix) {
   assert.ok(line, text);
   const command = line.slice(line.indexOf(prefix) + prefix.length);
   const args = command.trim().split(/\s+/);
-  assert.equal(args[0], 'npx');
-  assert.match(args[1], /^@ericrisco\/rsc@/);
-  assert.equal(args[2], 'onboard');
-  return args.slice(2);
+  assert.equal(args[0], 'rsc-sw');
+  assert.equal(args[1], 'onboard');
+  return args.slice(1);
 }
 function expectMode(cwd, emoji) {
   const result = run(cwd, ['emoji', 'status']);

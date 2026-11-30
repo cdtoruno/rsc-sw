@@ -130,11 +130,9 @@ Everything stays **in the project**. The real skill files are written once to `.
 each assistant gets a symlink back to that shared base, so picking several duplicates nothing. Skills
 load progressively: only their description is paid for until a task needs them.
 
-When an executable `rsc` is already on PATH, install and sync write operational skill and
-command instructions using that installed CLI. This also applies to unversioned commands
-suggested by hooks. Explicit versions such as `@4.1.1` and `@latest` keep their meaning.
-No execution permission is added for this choice. If the CLI is removed, run sync using the
-version declared in `.rsc.json` to restore the `npx` instructions.
+Install and sync write every operational instruction in skills, commands and hook notices as
+`rsc-sw <command>`, the CLI linked from your checkout: nothing the harness tells an agent to run
+fetches a package from npm. No execution permission is added for this choice.
 
 > **Run it inside the project you are equipping, not inside the rsc-sw checkout.** The package is
 > named `@cdtoruno/rsc-sw` and is private: it is never fetched from npm, so `npx @cdtoruno/rsc-sw`
@@ -296,10 +294,10 @@ Commit all three. Because `rsc-bootstrap.mjs` runs on every session, review chan
 would review a CI workflow.
 
 Whoever clones runs **one command** and gets the same harness, at the version the project pinned in
-its `.rsc.json` as `catalogVersion`:
+its `.rsc.json` as `catalogVersion` (`rsc-sw --version` shows the checkout's; keep them equal):
 
 ```bash
-npx @ericrisco/rsc@<catalogVersion> sync
+rsc-sw sync
 ```
 
 You do not have to know that. Open the project and the assistant tells you, in the first message,
@@ -440,8 +438,8 @@ file, and `rsc agents reset <name>` takes rsc's version back after a backup.
 
 ## CLI
 
-`rsc` below is short for `npx @ericrisco/rsc`. Without a global install (`npm i -g @ericrisco/rsc`),
-the bare `rsc` answers `command not found`: type the `npx` form.
+`rsc` below is short for `rsc-sw`, the command `npm link` puts on your PATH from the rsc-sw checkout
+(see [Install](#install-in-one-minute)). rsc-sw is not on npm: there is no `npx` form.
 
 ```bash
 # Setup
@@ -491,16 +489,16 @@ follows. **Onboarding readiness** says whether onboarding is finished (`ready`, 
 ### Something's off? `rsc repair`
 
 If the harness is wired for the wrong assistant, a hook runs several times, or skills appear that you
-never asked for, run `npx @ericrisco/rsc@latest repair`. It shows what it found before touching
+never asked for, run `rsc-sw repair`. It shows what it found before touching
 anything, keeps a recoverable copy, and never touches skills or agents you wrote by hand. Add
 `--dry-run` to see the pass without writing.
 
 ### Update
 
-**rsc updates itself.** At session start it checks npm. A release in the same major installs in the
-background and takes effect next session; a new major asks first. To turn it off, create
-`.rsc/.no-auto-update`. By hand: `npm install -g @ericrisco/rsc@latest && rsc sync`. Every sync
-snapshots the project first, so `rsc restore latest` undoes a bad update.
+**rsc-sw never updates itself.** It does not check npm or any registry, and it never launches an
+install in the background. To update: refresh your rsc-sw checkout (`git pull` there), then run
+`rsc-sw sync` in each project. Every sync snapshots the project first, so `rsc-sw restore latest`
+undoes a bad update.
 
 ---
 
@@ -520,7 +518,7 @@ and a video sales letter (VSL). It is a curated selection of ordinary rsc skills
 In an existing rsc project, this command adds the core selection:
 
 ```bash
-npx @ericrisco/rsc add customer-research offer-design sales-funnel vsl-script landing-copy
+rsc-sw add customer-research offer-design sales-funnel vsl-script landing-copy
 ```
 
 Use `design` and your web-stack skill to build the page; use `remotion-video` or your editor to produce

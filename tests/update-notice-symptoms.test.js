@@ -55,12 +55,13 @@ test('rsc --version prints the CLI version, offline', () => {
 test('rsc --version names the version installed in this project, and says when it is behind', () => {
   const out = spawnSync('node', [CLI, '--version'], { cwd: project('2.0.4'), encoding: 'utf8' }).stdout;
   assert.match(out, /2\.0\.4/);
-  assert.match(out, /npx @ericrisco\/rsc@latest/, 'behind → the exact command to catch up');
+  assert.match(out, /^  rsc-sw sync$/m, 'behind → the exact command to catch up');
+  assert.doesNotMatch(out, /@ericrisco\/rsc/);
 });
 
 test('rsc --version stays quiet about catching up when the project is current', () => {
   const out = spawnSync('node', [CLI, '--version'], { cwd: project(PKG.version), encoding: 'utf8' }).stdout;
-  assert.doesNotMatch(out, /npx @ericrisco\/rsc@latest/);
+  assert.doesNotMatch(out, /rsc-sw sync|@ericrisco\/rsc/);
 });
 
 // --- doctor --------------------------------------------------------------------

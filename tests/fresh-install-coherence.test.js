@@ -49,10 +49,10 @@ function sessionStart(sessionId) {
   }).stdout;
 }
 
-test('9c · the accept command pins the exact version that produced the plan', () => {
+test('9c · the accept command runs the fork\'s own CLI, never a package fetched from npm', () => {
   const line = preview.split('\n').find((l) => l.startsWith('Accept exactly this plan:'));
-  assert.ok(line.includes(`npx @ericrisco/rsc@${VERSION} onboard`), line);
-  assert.ok(!line.includes('@latest'), line);
+  assert.ok(line.includes('rsc-sw onboard'), line);
+  assert.ok(!line.includes('@latest') && !line.includes('npx') && !line.includes(`@${VERSION}`), line);
 });
 
 test('9a · asdd is not shown as merely deferred while its skill is installed', () => {

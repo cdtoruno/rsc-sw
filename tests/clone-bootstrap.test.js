@@ -220,7 +220,7 @@ test('AC#1/#21 — an unmounted clone gets the offer, and it names the exact pac
     wiredCommands(root).find((c) => c.event === 'SessionStart').command,
     root,
   );
-  assert.ok(stdout.includes('@ericrisco/rsc@1.3.6'), `the offer must name what would be installed; got:\n${stdout}`);
+  assert.ok(stdout.includes('rsc-sw catalog 1.3.6'), `the offer must name what would be installed; got:\n${stdout}`);
   assert.ok(/not built on this machine/i.test(stdout), 'the offer must name the symptom');
   assert.ok(stdout.includes('sync'), 'the offer must carry its own way out (P6)');
 });
@@ -258,28 +258,25 @@ test('I-3 — a delegate that crashes is not swallowed in silence, and still doe
 // as a deliberate call. Today it is a number nothing acts on.
 //
 // This spec cannot fix every path that ignores it, but it owns the one path it creates: the sentence
-// a person is about to run. `npx @ericrisco/rsc sync` resolves to the LATEST published package, so an
-// offer phrased that way hands the clone whatever shipped since — the precise divergence the pin
-// exists to prevent, introduced by the feature meant to honour it.
+// a person is about to run. `rsc-sw sync` installs whatever the local rsc-sw checkout carries, so an
+// offer that does not name the pin hands the clone whatever that checkout moved to since — the precise
+// divergence the pin exists to prevent. The fork has no package to pin in the command itself, so the
+// pinned catalog version stands right beside it, and no upstream npx form may appear at all.
 
 test('AC#6 — the offer tells you to install the PINNED version, never a floating one', () => {
   const offer = composeOffer({ state: 'declared', skills: ['orient'], own: [], catalogVersion: '1.3.6', targets: [] });
   assert.match(
     offer.text,
-    /npx @ericrisco\/rsc@1\.3\.6 sync/,
-    'the command a person runs must carry the pin; a bare `npx @ericrisco/rsc` resolves to latest',
+    /^  rsc-sw sync\n\(from an rsc-sw checkout at catalog 1\.3\.6, the one this project pinned/m,
+    'the command a person runs must come with the pin, right beside it',
   );
-  assert.doesNotMatch(offer.text, /npx @ericrisco\/rsc@latest/, 'the offer must never send a clone to latest');
-  assert.doesNotMatch(
-    offer.text,
-    /npx @ericrisco\/rsc sync/,
-    'an unpinned command resolves to whatever shipped since, which is exactly the divergence the pin prevents',
-  );
+  assert.match(offer.text, /Do not update the checkout first/, 'and must say not to move to a newer release');
+  assert.doesNotMatch(offer.text, /@latest|npx|@ericrisco/, 'the offer must never send a clone to npm, let alone latest');
 });
 
 test('AC#6 — a newer release existing changes nothing about what the offer asks for', () => {
   const older = composeOffer({ state: 'declared', skills: ['orient'], own: [], catalogVersion: '1.2.2', targets: [] });
-  assert.match(older.text, /@1\.2\.2/, 'the manifest decides, not the calendar');
+  assert.match(older.text, /catalog 1\.2\.2/, 'the manifest decides, not the calendar');
   assert.doesNotMatch(older.text, /1\.3\.6|1\.4\.0/, 'no version the team did not choose may appear');
 });
 
@@ -363,8 +360,8 @@ test('AC#25 — the README does not send a clone to @latest while promising a pi
   assert.ok(sharing.length > 0, 'the sharing section must still exist');
   assert.doesNotMatch(
     sharing,
-    /@ericrisco\/rsc@latest sync/,
-    'telling a teammate to sync at @latest contradicts the pin the same section promises',
+    /@ericrisco\/rsc|@latest sync/,
+    'telling a teammate to sync from npm, or at @latest, contradicts the pin the same section promises',
   );
   assert.match(sharing, /catalogVersion/, 'the command must show where the version comes from');
 });
@@ -401,7 +398,7 @@ test('AC#7 — a manifest that arrived by git pull and no longer matches is anno
   const { stdout } = runBootstrap(root, 'announce', join(root, '.rsc', 'probe.mjs'));
   assert.match(stdout, /verify/, 'the skills that are declared and missing must be named');
   assert.match(stdout, /ship/, 'all of them, not just the first');
-  assert.match(stdout, /@ericrisco\/rsc@1\.3\.6 sync/, 'converging uses the pinned version, like building does');
+  assert.match(stdout, /^  rsc-sw sync\n\(from an rsc-sw checkout at catalog 1\.3\.6, the version this project pinned\)/m, 'converging uses the pinned version, like building does');
   assert.match(stdout, /DELEGATE SPOKE/, 'a harness that works must keep working while it is out of date');
 });
 
