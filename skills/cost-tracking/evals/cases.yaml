@@ -18,16 +18,20 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "What's our cash runway at this burn rate?"
-    route_to: finance-ops
+    # rsc-sw D5: finance-ops retired; nothing in the catalog owns this
+    route_to: "none"
     why: Company-level cash, not the AI/cloud line item; cost-tracking is just one input feeding it.
   - prompt: "Compute the gross margin per subscription."
-    route_to: unit-economics
+    # rsc-sw D5: unit-economics retired; nothing in the catalog owns this
+    route_to: "none"
     why: Margin math — cost-tracking only produces the cost numerator, it does not divide by units.
   - prompt: "Record this AWS invoice as an expense in the books."
-    route_to: bookkeeping
+    # rsc-sw D5: bookkeeping retired; nothing in the catalog owns this
+    route_to: "none"
     why: The accounting record, not the operational real-time meter.
   - prompt: "Decide what to charge customers for the pro plan."
-    route_to: pricing
+    # rsc-sw D5: pricing retired; nothing in the catalog owns this
+    route_to: "none"
     why: Willingness-to-pay / what to charge, not controlling what we spend.
   - prompt: "Chart our monthly active users and retention curve."
     route_to: analytics

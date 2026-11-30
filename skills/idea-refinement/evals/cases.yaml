@@ -19,10 +19,12 @@ should_not_trigger:
     route_to: specify
     why: "The direction is chosen and now needs the WHAT/WHY contract."
   - prompt: "Size the European payroll market with TAM, SAM, SOM and dated sources."
-    route_to: market-research
+    # rsc-sw D5: market-research retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Defensible market sizing and demand evidence, not ideation."
   - prompt: "Track what Notion and Slite shipped this quarter and compare their moves."
-    route_to: competitor-watch
+    # rsc-sw D5: competitor-watch retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Standing named-competitor intelligence."
   - prompt: "Break the notifications spec into dependency-ordered implementation tasks."
     route_to: tasks

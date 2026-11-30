@@ -18,10 +18,12 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Export this cleaned DataFrame to Excel with a summary chart and conditional formatting."
-    route_to: spreadsheet-ops
+    # rsc-sw D5: spreadsheet-ops retired; nothing in the catalog owns this
+    route_to: "none"
     why: Output is a styled sheet/formulas/chart; cleaning already ended at the clean table.
   - prompt: "Scrape all the product prices off this catalog website."
-    route_to: data-scraper
+    # rsc-sw D5: data-scraper retired; nothing in the catalog owns this
+    route_to: "none"
     why: Acquisition — the rows aren't held yet; cleaning only starts once you have tabular rows.
   - prompt: "Pull the line items out of these invoice PDFs into a table."
     route_to: structured-extraction

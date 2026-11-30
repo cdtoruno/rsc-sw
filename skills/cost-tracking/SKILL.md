@@ -1,6 +1,6 @@
 ---
 name: cost-tracking
-description: "Use when metering and capping AI or cloud app spend — tokens read from the response `usage` object, priced off a dated rate table, ledgered per user/tenant/feature, with alerts and a hard cap before the bill. NOT cash runway (that is `finance-ops`), NOT cost-per-unit margin (that is `unit-economics`), NOT booking the spend (that is `bookkeeping`)."
+description: "Use when metering and capping AI or cloud app spend — tokens read from the response `usage` object, priced off a dated rate table, ledgered per user/tenant/feature, with alerts and a hard cap before the bill. NOT cash runway (outside the rsc-sw catalog), NOT cost-per-unit margin (outside the rsc-sw catalog), NOT booking the spend (outside the rsc-sw catalog)."
 tags: ["cost-tracking", "token-accounting", "llm-spend", "budgets", "alerts", "prompt-caching", "billing-guardrails", "finops"]
 recommends: ["finance-ops", "unit-economics", "analytics", "stripe", "aws-essentials", "gcp-essentials"]
 origin: risco
@@ -118,7 +118,7 @@ CREATE TABLE llm_cost_ledger (
 );
 ```
 
-This is an *operational* ledger, not the accounting record — categorizing the spend into the books is `bookkeeping`, and the same rows feed the cost numerator in `unit-economics` and one input line in `finance-ops`. "Cost per active user" on the behavior side is `analytics`; charging customers for metered usage is `stripe`.
+This is an *operational* ledger, not the accounting record — bookkeeping, unit economics and finance planning that consume these rows are outside the rsc-sw catalog. "Cost per active user" on the behavior side is `analytics`; charging customers for metered usage is outside the rsc-sw catalog.
 
 ## Budgets, alerts, caps
 

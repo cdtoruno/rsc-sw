@@ -22,13 +22,16 @@ should_not_trigger:
     route_to: fal
     why: Provider call mechanics (queue/webhook), not cross-modal media strategy.
   - prompt: "Build a data-driven animated explainer in React where text and charts render from JSON."
-    route_to: remotion-video
+    # rsc-sw D5: remotion-video retired; nothing in the catalog owns this
+    route_to: "none"
     why: Code-rendered, frame-exact compositing — not model-generated + ffmpeg-glued.
   - prompt: "Write me a punchy 30-second TikTok script with a 3-second hook and on-screen text."
-    route_to: video-shorts
+    # rsc-sw D5: video-shorts retired; nothing in the catalog owns this
+    route_to: "none"
     why: Script/cut creative craft — ai-media renders/voices a script, it does not write the beat sheet.
   - prompt: "Set up the full podcast episode: run-of-show, multitrack recording, RSS item and show notes."
-    route_to: podcast
+    # rsc-sw D5: podcast retired; nothing in the catalog owns this
+    route_to: "none"
     why: Audio-episode lifecycle — ai-media makes a VO/score, it does not run a podcast.
 
 capability:

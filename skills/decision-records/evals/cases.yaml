@@ -16,10 +16,12 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Summarize today's architecture call and list the action items with owners and due dates."
-    route_to: meeting-notes
+    # rsc-sw D5: meeting-notes retired; nothing in the catalog owns this
+    route_to: "none"
     why: A point-in-time session recap with tasks/owners, not a durable single-decision artifact.
   - prompt: "Write a step-by-step procedure for how we cut a release."
-    route_to: sop-builder
+    # rsc-sw D5: sop-builder retired; nothing in the catalog owns this
+    route_to: "none"
     why: A repeatable how-to-every-time process, not a one-time why-we-chose-X record.
   - prompt: "Define our project-wide coding standards and the canonical stack everyone must use."
     route_to: constitution

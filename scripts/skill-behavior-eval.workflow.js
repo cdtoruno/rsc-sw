@@ -8,7 +8,7 @@ export const meta = {
 }
 
 const skillId = (typeof args === 'string' ? args : (args && args.skillId)) || ''
-if (!skillId) throw new Error('skill-behavior-eval: pass the skill id as args, e.g. "grants"')
+if (!skillId) throw new Error('skill-behavior-eval: pass the skill id as args, e.g. "fastapi"')
 
 const GRADE_OUTPUT = {
   type: 'object',

@@ -2,7 +2,7 @@
 name: analytics
 description: "Use when instrumenting product or web analytics — GA4/PostHog SDK wiring, event taxonomy, funnels, double-counted events, consent gating, PII scrubbing. NOT charting that data (that is dashboard), NOT choosing which metrics matter (that is kpi-framework), NOT experiment math (that is ab-testing), NOT cookie-policy text (that is gdpr-privacy)."
 tags: [analytics, ga4, posthog, event-tracking, telemetry, consent-mode, funnels, privacy]
-recommends: [kpi-framework, ab-testing, gdpr-privacy, nextjs, dashboard, clickhouse-analytics]
+recommends: [kpi-framework, ab-testing, nextjs, dashboard, clickhouse-analytics]
 origin: risco
 ---
 
@@ -26,7 +26,7 @@ The order of work is fixed: **taxonomy → SDK wiring → consent gate → PII s
 | Variant assignment, significance, experiment design | `ab-testing` (PostHog *experiments* live there; PostHog *event capture* lives here) |
 | Query a warehouse of raw events with SQL | `clickhouse-analytics` / `duckdb` / `sql` |
 | App error/trace/uptime telemetry (Sentry, OpenTelemetry) | `observability` |
-| Cookie-banner legal text, DPA, ROPA, subject rights | `gdpr-privacy` / `data-policy` |
+| Cookie-banner legal text, DPA, ROPA, subject rights | outside the rsc-sw catalog (legal review) |
 | Predict future values from a series | `forecasting` |
 
 The load-bearing line: `analytics` = events flow **in**; `dashboard`/`reporting` = events flow **out**.
@@ -139,7 +139,7 @@ tracking, remarketing, and demographics. Four params are required and **default 
 ```
 
 PostHog's equivalent is `posthog.optOut()` / `posthog.optIn()` — start opted-out for EEA visitors and opt
-in on acceptance. The legal *text* of the banner (what it says, the DPA, retention) is `gdpr-privacy`'s job;
+in on acceptance. The legal *text* of the banner (what it says, the DPA, retention) is a legal job outside the rsc-sw catalog;
 this skill only wires the **signal** the banner emits. Region-scoped defaults live in `references/ga4-setup.md`.
 
 ## Step 4 — PII discipline

@@ -30,7 +30,8 @@ should_not_trigger:
     route_to: "python"
     why: "A deliberate language-switch decision. Once the answer is 'do it in another language', it routes to that language's skill."
   - prompt: "Set up the Makefile and task orchestration so contributors can run lint/test/build with one command."
-    route_to: "project-ops"
+    # rsc-sw D5: project-ops retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Orchestration-layer design, not a single script body. project-ops owns the task-runner structure; bash-scripting owns the script inside a target."
 
 capability:

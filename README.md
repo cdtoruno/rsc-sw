@@ -8,7 +8,7 @@
 
 `rsc-sw` (`@cdtoruno/rsc-sw`) is a personal fork of [ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness), MIT licensed.
 
-[![skills](https://img.shields.io/badge/skills-273-63d68a?labelColor=12161c)](#the-catalog)
+[![skills](https://img.shields.io/badge/skills-153-63d68a?labelColor=12161c)](#the-catalog)
 [![license](https://img.shields.io/badge/license-MIT-63d68a?labelColor=12161c)](LICENSE)
 [![stars](https://img.shields.io/github/stars/ericrisco/rsc-harness?color=63d68a&labelColor=12161c)](https://github.com/ericrisco/rsc-harness/stargazers)
 
@@ -71,7 +71,7 @@ The decisions your agent needs should have a place to live outside the chat.
 | --- | --- |
 | **Knowledge** | A local `02-DOCS/` wiki for project context, decisions and evidence. |
 | **Tools** | A `01-TOOLS/` convention for documenting real connections and their checks. |
-| **Skills** | A selection from 273 available skills, loaded progressively when relevant. |
+| **Skills** | A selection from 153 available skills, loaded progressively when relevant. |
 | **Controls** | Working rules and provider-specific hooks, with explicit support limits. |
 
 The mechanism is practical: keep the decision, make it discoverable, and have the next task consult it.
@@ -92,7 +92,8 @@ remove the need to check the result.
 ## Is this for your project?
 
 Use rsc when you already work with an assistant and want a coherent project setup you can inspect,
-share and maintain. It can equip software projects and business workflows; the catalog includes both.
+share and maintain. rsc-sw equips software projects only; business workflows (marketing, finance,
+legal, channels, no-code automation) are outside its catalog.
 
 You keep your editor, model and existing project. rsc supplies the harness around them. Provider
 features differ: check [supported assistants](#supported-assistants) before relying on a particular
@@ -392,8 +393,8 @@ does it non-interactively.
 | Gemini CLI | yes | yes | full |
 | Antigravity | unsupported | unsupported | unsupported |
 
-`manifest.json` is the generated public inventory: 34 agents (5 base + 29 selective specialists) and
-53 command entries (20 fixed + 33 stack aliases). Unsupported means rsc writes nothing for that
+`manifest.json` is the generated public inventory: 32 agents (5 base + 27 selective specialists) and
+51 command entries (20 fixed + 31 stack aliases). Unsupported means rsc writes nothing for that
 surface. Generated agents carry the tier model; pin another for the team with
 `rsc agent-model <target> <model>`, or `inherit` to use the session's. If you edit a generated agent, `rsc sync` keeps your
 file, and `rsc agents reset <name>` takes rsc's version back after a backup.
@@ -466,51 +467,12 @@ undoes a bad update.
 
 ---
 
-## Build a sales page and VSL from the same offer
-
-The **VSL sales pack**, added in 3.7.0, connects buyer evidence to the offer, the buying journey,
-and a video sales letter (VSL). It is a curated selection of ordinary rsc skills; each remains usable alone.
-
-| Step | Skill | Deliverable |
-| --- | --- | --- |
-| Understand the buyer | [customer-research](skills/customer-research/) | Sourced needs, objections and buyer language, with gaps and publication permissions. |
-| Define the exchange | [offer-design](skills/offer-design/) | What the buyer gets, why it helps, delivery limits and supported terms. |
-| Plan the route | [sales-funnel](skills/sales-funnel/) | Pages, decisions, exits, recovery paths and measurement handoffs. |
-| Write the video | [vsl-script](skills/vsl-script/) | Spoken script, feasible timing, scene cues and evidence for each claim. |
-| Write the page | [landing-copy](skills/landing-copy/) | Page text aligned with the same offer revision and video. |
-
-In an existing rsc project, this command adds the core selection:
-
-```bash
-rsc-sw add customer-research offer-design sales-funnel vsl-script landing-copy
-```
-
-Use `design` and your web-stack skill to build the page; use `remotion-video` or your editor to produce
-the video. Add `analytics` and `ab-testing` when you are ready to measure the result. These are separate
-capabilities, not an automatic payment integration or a promise that the page will convert.
-
-Try this request after installing the selection:
-
-```text
-Use the research and product facts we already have to define one offer.
-Plan the shortest buying journey, write its VSL, and prepare the landing copy.
-Keep the price, scope, evidence and next action consistent across all three.
-Separate missing proof from publishable claims. Show what still needs production or implementation.
-```
-
-**Evaluation status:** initial blind comparisons met the quality threshold for all four new skills;
-only `offer-design` met the required improvement over the no-skill baseline. The others ship with
-that limitation recorded in their `evals/README.md`. Repeated-trial validation remains open.
-
-The same workflow works for a free tool: the next action can be trying or installing it. No invented
-price, customer testimonial, deadline or guarantee is needed to explain a useful product.
-
----
-
 ## The catalog
 
-273 skills, grouped by what you are trying to do. Click any skill to read its `SKILL.md`. It fires on
-its own when a task matches.
+153 skills, grouped by what you are trying to do. Click any skill to read its `SKILL.md`. It fires on
+its own when a task matches. rsc-sw keeps the software catalog; the skills it retired (business,
+marketing, legal, channels, no-code automation, model training, game development, presentations and
+courses) are listed in `scripts/lib/retired-skills.js`, and asking for one says so instead of failing.
 
 ### 🧭 Core & control plane
 
@@ -523,38 +485,9 @@ settle a real ambiguity. `idea-refinement` runs inside `specify`; `decision-chal
 
 [ftd](skills/ftd/) · [asdd](skills/asdd/) · [constitution](skills/constitution/) · [idea-refinement](skills/idea-refinement/) · [specify](skills/specify/) · [clarify](skills/clarify/) · [plan](skills/plan/) · [tasks](skills/tasks/) · [analyze](skills/analyze/) · [decision-challenge](skills/decision-challenge/) · [implement](skills/implement/) · [source-grounded-development](skills/source-grounded-development/) · [verify](skills/verify/) · [review](skills/review/) · [simplify-code](skills/simplify-code/) · [ship](skills/ship/) · [debug](skills/debug/) · [worktrees](skills/worktrees/) · [parallel](skills/parallel/) · [tidy](skills/tidy/)
 
-### 💼 Run a business
-
-[finance-ops](skills/finance-ops/) · [invoicing](skills/invoicing/) · [bookkeeping](skills/bookkeeping/) · [pricing](skills/pricing/) · [sales-pipeline](skills/sales-pipeline/) · [lead-gen](skills/lead-gen/) · [cold-outreach](skills/cold-outreach/) · [proposals](skills/proposals/) · [contracts](skills/contracts/) · [customer-support](skills/customer-support/) · [client-onboarding](skills/client-onboarding/) · [retention](skills/retention/) · [hiring](skills/hiring/) · [people-ops](skills/people-ops/) · [inventory](skills/inventory/) · [logistics-ops](skills/logistics-ops/) · [procurement](skills/procurement/) · [meeting-notes](skills/meeting-notes/) · [sop-builder](skills/sop-builder/) · [project-ops](skills/project-ops/)
-
-### 💸 Raise & model money
-
-[pitch-deck](skills/pitch-deck/) · [investor-materials](skills/investor-materials/) · [financial-model](skills/financial-model/) · [fundraising](skills/fundraising/) · [unit-economics](skills/unit-economics/) · [grants](skills/grants/)
-
-### ⚖️ Legal, privacy & compliance
-
-[gdpr-privacy](skills/gdpr-privacy/) · [terms-conditions](skills/terms-conditions/) · [compliance](skills/compliance/) · [data-policy](skills/data-policy/) · [ip-trademark](skills/ip-trademark/)
-
-### 📣 Market & brand
-
-[marketing](skills/marketing/) · [customer-research](skills/customer-research/) · [offer-design](skills/offer-design/) · [sales-funnel](skills/sales-funnel/) · [vsl-script](skills/vsl-script/) · [seo-geo](skills/seo-geo/) · [content-engine](skills/content-engine/) · [social-publisher](skills/social-publisher/) · [brand-voice](skills/brand-voice/) · [brand-identity](skills/brand-identity/) · [newsletter](skills/newsletter/) · [landing-copy](skills/landing-copy/) · [ads](skills/ads/) · [article-writing](skills/article-writing/) · [case-studies](skills/case-studies/) · [video-shorts](skills/video-shorts/) · [podcast](skills/podcast/) · [market-research](skills/market-research/) · [competitor-watch](skills/competitor-watch/) · [press-kit](skills/press-kit/) · [community](skills/community/) · [webinar](skills/webinar/) · [review-management](skills/review-management/)
-
-### 🎬 Grow a channel
-
-Each with a `02-DOCS` feedback loop that learns from your own results.
-
-[youtube-api](skills/youtube-api/) · [youtube-strategy](skills/youtube-strategy/) · [youtube-ideation](skills/youtube-ideation/) · [youtube-thumbnails](skills/youtube-thumbnails/) · [youtube-packaging](skills/youtube-packaging/) · [remotion-video](skills/remotion-video/) · [tiktok-api](skills/tiktok-api/) · [instagram-api](skills/instagram-api/) · [shortform-strategy](skills/shortform-strategy/) · [shortform-ideation](skills/shortform-ideation/) · [shortform-packaging](skills/shortform-packaging/) · [shortform-editing](skills/shortform-editing/) · [viral-score](skills/viral-score/) · [linkedin-api](skills/linkedin-api/) · [linkedin-strategy](skills/linkedin-strategy/) · [linkedin-content](skills/linkedin-content/) · [linkedin-carousels](skills/linkedin-carousels/) · [linkedin-outreach](skills/linkedin-outreach/) · [medium-writing](skills/medium-writing/) · [medium-publishing](skills/medium-publishing/) · [medium-strategy](skills/medium-strategy/)
-
 ### 🔌 Connect & automate
 
-[connect-tool](skills/connect-tool/) · [stripe](skills/stripe/) · [email-connector](skills/email-connector/) · [google-workspace](skills/google-workspace/) · [notion-connector](skills/notion-connector/) · [whatsapp-telegram](skills/whatsapp-telegram/) · [automation-flows](skills/automation-flows/) · [api-connector-builder](skills/api-connector-builder/) · [webhooks](skills/webhooks/) · [data-scraper](skills/data-scraper/) · [spreadsheet-ops](skills/spreadsheet-ops/) · [calendar-scheduling](skills/calendar-scheduling/) · [document-processing](skills/document-processing/) · [e-signature](skills/e-signature/)
-
-### ⚙️ Automation
-
-Drive the big automation platforms through their REST API or MCP server. `automation-strategy` decides
-whether, what and which platform.
-
-[automation-strategy](skills/automation-strategy/) · [n8n](skills/n8n/) · [make](skills/make/) · [zapier](skills/zapier/) · [power-automate](skills/power-automate/)
+[connect-tool](skills/connect-tool/) · [api-connector-builder](skills/api-connector-builder/) · [webhooks](skills/webhooks/)
 
 ### 📊 Data & analytics
 
@@ -568,10 +501,6 @@ whether, what and which platform.
 
 [replicate](skills/replicate/) · [runpod](skills/runpod/) · [modal](skills/modal/) · [huggingface](skills/huggingface/) · [ollama](skills/ollama/) · [together-fireworks](skills/together-fireworks/) · [fal](skills/fal/)
 
-### 🎓 AI: train it
-
-[machine-learning](skills/machine-learning/) · [deep-learning](skills/deep-learning/) · [nlp](skills/nlp/) · [finetuning](skills/finetuning/) · [training-data](skills/training-data/) · [unsloth](skills/unsloth/) · [open-weights](skills/open-weights/) · [vllm](skills/vllm/)
-
 ### 🗣️ Languages
 
 [typescript](skills/typescript/) · [python](skills/python/) · [java](skills/java/) · [csharp-dotnet](skills/csharp-dotnet/) · [php](skills/php/) · [ruby](skills/ruby/) · [cpp](skills/cpp/) · [elixir](skills/elixir/) · [bash-scripting](skills/bash-scripting/) · [sql](skills/sql/) · [go](skills/go/)
@@ -579,10 +508,6 @@ whether, what and which platform.
 ### 🏗️ Frameworks & app stacks
 
 [fastapi](skills/fastapi/) · [nextjs](skills/nextjs/) · [react](skills/react/) · [react-native](skills/react-native/) · [vue-nuxt](skills/vue-nuxt/) · [angular](skills/angular/) · [svelte](skills/svelte/) · [astro](skills/astro/) · [solid-js](skills/solid-js/) · [htmx](skills/htmx/) · [nodejs](skills/nodejs/) · [nestjs](skills/nestjs/) · [django](skills/django/) · [laravel](skills/laravel/) · [rails](skills/rails/) · [spring-boot](skills/spring-boot/) · [phoenix](skills/phoenix/) · [flutter](skills/flutter/) · [swift-ios](skills/swift-ios/) · [kotlin-android](skills/kotlin-android/) · [compose-multiplatform](skills/compose-multiplatform/) · [expo](skills/expo/) · [tauri](skills/tauri/) · [electron](skills/electron/) · [rust](skills/rust/) · [wordpress](skills/wordpress/) · [shopify](skills/shopify/) · [no-code-app](skills/no-code-app/) · [chrome-extension](skills/chrome-extension/) · [api-design](skills/api-design/)
-
-### 🎮 Game development
-
-[godot](skills/godot/) · [unity](skills/unity/) · [unreal](skills/unreal/) · [game-design](skills/game-design/) · [game-storytelling](skills/game-storytelling/) · [level-design](skills/level-design/) · [gamedev-shaders](skills/gamedev-shaders/) · [gamedev-multiplayer](skills/gamedev-multiplayer/) · [gamedev-physics](skills/gamedev-physics/) · [gamedev-pathing](skills/gamedev-pathing/) · [gamedev-shipping](skills/gamedev-shipping/)
 
 ### 🗄️ Databases & data layer
 
@@ -600,17 +525,13 @@ whether, what and which platform.
 
 [code-review](skills/code-review/) · [security-audit](skills/security-audit/) · [testing-py](skills/testing-py/) · [testing-web](skills/testing-web/) · [testing-go](skills/testing-go/) · [e2e-testing](skills/e2e-testing/) · [accessibility](skills/accessibility/) · [performance](skills/performance/) · [error-handling](skills/error-handling/) · [observability](skills/observability/)
 
-### 🌀 Motion & interface craft
-
-[variant-explorer](skills/variant-explorer/) · [scroll-film](skills/scroll-film/)
-
 ### 🎨 Design & content craft
 
-[design](skills/design/) · [ux](skills/ux/) · [presentations](skills/presentations/) · [course-storytelling](skills/course-storytelling/) · [course-builder](skills/course-builder/) · [technical-writing](skills/technical-writing/) · [translation-l10n](skills/translation-l10n/)
+[design](skills/design/) · [ux](skills/ux/) · [technical-writing](skills/technical-writing/)
 
 ### 🧠 Knowledge & meta
 
-[knowledge-ops](skills/knowledge-ops/) · [codebase-onboarding](skills/codebase-onboarding/) · [research-ops](skills/research-ops/) · [decision-records](skills/decision-records/) · [continuous-learning](skills/continuous-learning/) · [skill-scout](skills/skill-scout/) · [context-budget](skills/context-budget/) · [roast-me](skills/roast-me/) · [fable-operator](skills/fable-operator/)
+[knowledge-ops](skills/knowledge-ops/) · [codebase-onboarding](skills/codebase-onboarding/) · [decision-records](skills/decision-records/) · [skill-scout](skills/skill-scout/) · [context-budget](skills/context-budget/)
 
 ---
 
@@ -666,11 +587,9 @@ Most of this catalog is written here. These are not, and they keep their author'
 
 | Skills | Source | License |
 | --- | --- | --- |
-| `design-eng` · `animate` · `animate-expo` · `review-animations` · `improve-animations` · `find-animation-opportunities` · `animation-vocabulary` · `apple-design` · `prototype` · `pick-ui-library` · `write-swift` · `ask-sonner` | [emilkowalski/skills](https://github.com/emilkowalski/skills) by Emil Kowalski, commit `d23d7f8` | MIT |
 | the engine of `design` (`skills/design/engine/`: direction draw, browser inspector, study library), shipped unmodified | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) v2.1.4 | MIT |
 | the four modes, the fresh review and the `DESIGN.md` record in `design` (text rewritten) | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus, `skill-v4.7.0` | Apache-2.0 |
 | the answer-first habits in `orient` | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) | MIT |
-| the scroll-scrubbed camera flight, the frame handoff between clips and the phone fixes behind `scroll-film` (prose and engine rewritten) | [oso95/scroll-world](https://github.com/oso95/scroll-world) | MIT |
 
 Adapted, not mirrored: each carries rsc frontmatter, routing evals and hand-offs to its siblings. The
 craft bar in them is the original author's.

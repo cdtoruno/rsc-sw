@@ -79,7 +79,7 @@ transformation, an algorithm running. It costs time and often an API key (narrat
 ElevenLabs) or local compute. So:
 
 - Offer it in one line. Never build it unasked.
-- On yes, use the catalog's video skill (`remotion-video`). If it is not installed, `suggest` offers it.
+- On yes, use a video skill if the project has one installed; rsc-sw's catalog ships none, so otherwise say so plainly.
 
 ## Anti-patterns
 

@@ -1,8 +1,8 @@
 ---
 name: structured-extraction
-description: "Use when text must become a typed, schema-conformant object you can trust — pulling fields into a fixed JSON shape, extracting line items as typed records, classifying into enums, and building the Pydantic or Zod model plus the validate-and-retry loop. Covers extractors that throw parse errors, leak markdown fences, or fabricate a value where the field is absent instead of returning null. NOT getting the text out of a PDF, scan or DOCX first (that is `document-processing`), NOT general prompt craft untied to a schema (that is `prompt-engineering`)."
+description: "Use when text must become a typed, schema-conformant object you can trust — pulling fields into a fixed JSON shape, extracting line items as typed records, classifying into enums, and building the Pydantic or Zod model plus the validate-and-retry loop. Covers extractors that throw parse errors, leak markdown fences, or fabricate a value where the field is absent instead of returning null. NOT getting the text out of a PDF, scan or DOCX first (outside the rsc-sw catalog), NOT general prompt craft untied to a schema (that is `prompt-engineering`)."
 tags: [structured-outputs, json-schema, pydantic, extraction, validation, llm]
-recommends: [document-processing, prompt-engineering, llm-pipeline, agent-eval, rag, data-cleaning]
+recommends: [prompt-engineering, llm-pipeline, agent-eval, rag, data-cleaning]
 profiles: []
 origin: risco
 ---
@@ -22,8 +22,8 @@ shape (decoding) and the values (validation) — is this skill. If you only do t
 database full of well-typed lies.
 
 **Boundary test (bytes vs. schema).** If the input is a PDF, scan, DOCX, or HTML and the deliverable is the
-*raw text/Markdown/cells* of that document, that is upstream: [`document-processing`](../document-processing/SKILL.md)
-produces the text, this skill turns that text into typed fields. If you're holding text and want it shaped,
+*raw text/Markdown/cells* of that document, that is upstream: a document-to-text step (outside the rsc-sw
+catalog) produces the text, this skill turns that text into typed fields. If you're holding text and want it shaped,
 you're in the right place.
 
 Current as of 2026-06-02: OpenAI Structured Outputs (`strict: true` json_schema), Anthropic Structured

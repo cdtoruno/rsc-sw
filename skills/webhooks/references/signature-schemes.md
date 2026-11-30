@@ -28,7 +28,7 @@ Notes that bite:
 - **Slack signs `v0:{ts}:{body}`** with a colon separator and a literal `v0:`
   prefix — different layout from the dot-joined Standard Webhooks string.
 - For the **Stripe** scheme specifically (event model, `stripe listen`, the
-  billing flows) use `../../stripe/SKILL.md`; this table only covers verifying
+  billing flows) are outside the rsc-sw catalog; this table only covers verifying
   the signature.
 
 ## Verify primitives by language

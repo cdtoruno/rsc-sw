@@ -41,11 +41,13 @@ should_not_trigger:
     why: "A whole-workspace scan and layout, not one named tool."
 
   - prompt: "¿Merece la pena automatizar la conciliación bancaria o la seguimos haciendo a mano?"
-    route_to: "automation-strategy"
+    # rsc-sw D5: automation-strategy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Whether to automate a process at all; no tool is being connected yet."
 
   - prompt: "When a Stripe payment lands, create the invoice in Holded and post it to Slack."
-    route_to: "automation-flows"
+    # rsc-sw D5: automation-flows retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Chaining already-connected services into a workflow, not establishing one connection."
 
   - prompt: "We need to receive Stripe webhooks and verify their signatures."

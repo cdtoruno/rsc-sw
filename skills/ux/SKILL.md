@@ -2,7 +2,7 @@
 name: ux
 description: "Use when an app or SaaS must be easy to use: designing complete user flows, screens and every state, navigation, forms, onboarding, tables, dashboards, search or AI features, or auditing usability and accessibility. Anyone finishes the job without a manual; experts go fast. NOT the visual direction (design), NOT the words (landing-copy)."
 tags: [ux, usability, user-flows, flows, screens, states, empty-state, signup, modal, saas, app, product-design, navigation, forms, onboarding, dashboard, productivity, accessibility, wcag, interaction-design, usabilidad, flujos, pantallas]
-recommends: [design, accessibility, landing-copy, react]
+recommends: [design, accessibility, react]
 profiles: [minimal, core, full]
 origin: risco
 ---
@@ -104,7 +104,7 @@ their reference; what still needs real data or real users to confirm.
 ## Hand-offs
 
 - Visual direction, type, palette, pictures, landing pages → `../design/SKILL.md`.
-- The words on a marketing or conversion page → `../landing-copy/SKILL.md`.
+- The words on a marketing or conversion page → outside the rsc-sw catalog.
 - A formal WCAG conformance programme or audit → `../accessibility/SKILL.md`.
 - Component code, state and data fetching → `../react/SKILL.md` or `../nextjs/SKILL.md`.
 - Measuring a flow with real users at scale → `../analytics/SKILL.md`, `../ab-testing/SKILL.md`.

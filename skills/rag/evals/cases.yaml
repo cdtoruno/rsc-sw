@@ -24,7 +24,8 @@ should_not_trigger:
     route_to: embeddings-search
     why: Embedding-model choice and chunk-size science are the layer beside rag; rag uses a chunker but does not own the experiments.
   - prompt: "Extract the tables from these scanned invoice PDFs into clean text."
-    route_to: document-processing
+    # rsc-sw D5: document-processing retired; nothing in the catalog owns this
+    route_to: "none"
     why: File-to-text / OCR is pre-RAG ingestion; rag assumes text already exists.
   - prompt: "Build the chat UI with sessions and channel routing for our support bot."
     route_to: chatbot

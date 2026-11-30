@@ -3422,7 +3422,7 @@ providers:
         Dashboard: https://app.n8n.cloud/settings/api (or self-hosted equivalent).
         `N8N_API_KEY` — secret. Required for all REST API calls.
         API surface: workflows CRUD + `/activate` `/deactivate` + `/workflows/{id}/execute`
-        (recent; no custom input — use a Webhook trigger for runtime params). See the `n8n` skill.
+        (recent; no custom input — use a Webhook trigger for runtime params).
 
   - id: MAKE
     category: automatizacion
@@ -3449,7 +3449,7 @@ providers:
       README.md: |
         # MAKE
         Make.com (formerly Integromat). Scenarios via /api/v2; blueprint is a stringified JSON
-        round-trip. Base URL is zone-scoped. See the `make` skill for dynamic create/manage.
+        round-trip. Base URL is zone-scoped.
       CREDENTIALS.md: |
         Dashboard: Profile > API (https://www.make.com/en/help/tools/api).
         `MAKE_API_TOKEN` — secret; token scopes are immutable after creation. Wrong `MAKE_ZONE`
@@ -3483,7 +3483,6 @@ providers:
         # ZAPIER
         Zapier has NO public API for a normal user to create/manage their own Zaps. Programmatic
         use = Zapier MCP (runs pre-configured actions across 9,000+ apps; does not author Zaps).
-        See the `zapier` skill for the honest boundary and when to use n8n/Make instead.
       CREDENTIALS.md: |
         Dashboard: https://mcp.zapier.com — generate an MCP server + Bearer key.
         `ZAPIER_MCP_API_KEY` — secret (Bearer). Each successful tool call costs 2 Zapier tasks.
@@ -3517,7 +3516,7 @@ providers:
       README.md: |
         # POWER_AUTOMATE
         Microsoft Power Automate cloud flows via the Dataverse Web API (solution-aware flows only;
-        `api.flow.microsoft.com` is unsupported). Auth is Entra OAuth. See the `power-automate` skill.
+        `api.flow.microsoft.com` is unsupported). Auth is Entra OAuth.
       CREDENTIALS.md: |
         Register an Entra app; add it as a Dataverse application user with a security role granting
         Process (workflow) privileges. `PA_CLIENT_SECRET` — secret. Only flows inside a Dataverse
@@ -3552,7 +3551,7 @@ providers:
       README.md: |
         # WANDB
         Weights & Biases — experiment tracking / MLOps for training runs (loss curves, sweeps,
-        artifacts). Used by the `finetuning`, `deep-learning`, and `machine-learning` skills.
+        artifacts).
       CREDENTIALS.md: |
         Dashboard: https://wandb.ai/authorize (copy your API key).
         `WANDB_API_KEY` — secret. Verify with `wandb login --verify` if the GraphQL check is flaky.

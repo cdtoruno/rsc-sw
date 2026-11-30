@@ -2,7 +2,7 @@
 name: connect-tool
 description: "Use when the user names a specific tool to connect to the agent (an ERP, accounting or desktop program, CRM, WhatsApp, a spreadsheet, a database): research its real docs first, and when none exist, diagnose the program with the user and keep going. Picks the safest route, builds `01-TOOLS/<TOOL>/` with a test that proves it. NOT a full typed API client (that is `api-connector-builder`), NOT a whole-workspace tooling scan (that is `harness`)."
 tags: [connect, integration, erp, legacy, desktop, database, read-only, mcp, api, export, import, file-exchange, least-privilege, onboarding]
-recommends: [harness, api-connector-builder, automation-strategy, automation-flows]
+recommends: [harness, api-connector-builder]
 profiles: [minimal, core, full]
 origin: risco
 ---
@@ -212,7 +212,7 @@ If every route above is poor and the program is near end-of-life, or new legal r
 force a change anyway, say so plainly. Give a verdict: **connect as is**, **connect with a bridge**,
 **consider migrating** or, rarely, **consider building**. The signals, the two-year sum and the
 migration steps: [references/connect-or-migrate.md](references/connect-or-migrate.md). Whether to
-automate at all goes to `automation-strategy`.
+automate at all is a business decision outside the rsc-sw catalog.
 
 **Spain.** Veri\*factu, B2B e-invoicing, and the file formats Spanish programs exchange (SUENLACE.DAT,
 Norma 43, Facturae, BC3): [references/spain.md](references/spain.md). Check the current dates at the
@@ -252,8 +252,8 @@ reads it instead of starting over. An open option-2 case stays there too, until 
 
 - `../harness/SKILL.md`: owns `01-TOOLS/` and `02-DOCS/` as a whole.
 - `../api-connector-builder/SKILL.md`: auth, pagination and retries once an API is the route.
-- `../automation-strategy/SKILL.md`: whether to connect, migrate or automate at all.
-- `../automation-flows/SKILL.md`: chaining the connected tool into a workflow.
+- Whether to automate at all, and chaining the connected tool into a no-code workflow: outside the
+  rsc-sw catalog.
 - `THIRD_PARTY.md`: where the bridge kit and parts of the references come from.
 
 ## Orientación (siempre)

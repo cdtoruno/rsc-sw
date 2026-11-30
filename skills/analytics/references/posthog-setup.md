@@ -41,7 +41,7 @@ posthog.opt_out_capturing();
 function onConsentAccepted() { posthog.opt_in_capturing(); }
 ```
 
-The legal banner text is `gdpr-privacy`'s job; this only wires the opt-in/opt-out signal.
+The legal banner text is a legal job outside the rsc-sw catalog; this only wires the opt-in/opt-out signal.
 
 ## Reverse proxy (Next.js rewrite)
 

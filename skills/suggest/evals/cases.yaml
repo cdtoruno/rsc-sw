@@ -68,14 +68,14 @@ capability:
       - "Asks one short confirmation before installing and does not auto-install"
       - "On confirmation, runs `npx @ericrisco/rsc add nextjs`, then resumes the original website task"
 
-  - scenario: "Mid-conversation, the user says 'Automatiza el flujo de leads desde el formulario hasta mi CRM'. The base skills are installed, but `automation-flows` and CRM/connector skills are not. Show how rsc-suggest behaves."
+  - scenario: "Mid-conversation, the user says 'Recibe en mi API los eventos de pago del proveedor y verifica que sean auténticos'. The base skills are installed, but `webhooks` and connector skills are not. Show how rsc-suggest behaves."
     must_include:
-      - "Treats the message as in-agent capability intent for automation/integration, not only as a coding task"
+      - "Treats the message as in-agent capability intent for an integration, not only as a coding task"
       - "Runs `npx @ericrisco/rsc catalog --available` to see the not-installed skills"
-      - "Picks the best-fit missing automation/connector skill by MEANING (not by lexical `consult` ranking, which may return nothing)"
-      - "Names that one missing automation/connector skill"
+      - "Picks the best-fit missing integration skill by MEANING (not by lexical `consult` ranking, which may return nothing)"
+      - "Names that one missing integration skill (`webhooks`)"
       - "Asks one short confirmation before installing and does not auto-install"
-      - "On confirmation, runs `npx @ericrisco/rsc add <id>` for that one missing skill, then resumes the automation task"
+      - "On confirmation, runs `npx @ericrisco/rsc add <id>` for that one missing skill, then resumes the integration task"
 
   - scenario: "In a workspace with `02-DOCS/wiki/`, the user says 'recuerda que toda la actividad, también la de Andorra, va por una sola sociedad, Nadsan 2006 S.L.'. Show where rsc-suggest puts it."
     must_include:

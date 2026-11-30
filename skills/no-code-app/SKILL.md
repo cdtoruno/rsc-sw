@@ -1,8 +1,8 @@
 ---
 name: no-code-app
-description: "Use when building an app on a no-code/low-code platform (Bubble, Softr, Glide over Airtable or Xano) — picking the platform, modeling the data, keeping usage-metered cost predictable, and planning the exit before lock-in. NOT a hand-written coded app (that is `nextjs`), NOT wiring SaaS tools together with no app UI (that is `automation-flows`)."
+description: "Use when building an app on a no-code/low-code platform (Bubble, Softr, Glide over Airtable or Xano) — picking the platform, modeling the data, keeping usage-metered cost predictable, and planning the exit before lock-in. NOT a hand-written coded app (that is `nextjs`), NOT wiring SaaS tools together with no app UI (outside the rsc-sw catalog)."
 tags: [no-code, low-code, bubble, glide, softr, app-builder, mvp]
-recommends: [nextjs, shopify, wordpress, automation-flows, spreadsheet-ops, notion-connector, stripe]
+recommends: [nextjs, shopify, wordpress]
 origin: risco
 ---
 
@@ -23,9 +23,6 @@ Run this gate before touching any builder. If any line is a clear yes, route out
 | A hand-written app, full control over code | [../nextjs/SKILL.md](../nextjs/SKILL.md) (or [../react/SKILL.md](../react/SKILL.md)) |
 | A commerce storefront, products + checkout | [../shopify/SKILL.md](../shopify/SKILL.md) |
 | A content site / blog / CMS | [../wordpress/SKILL.md](../wordpress/SKILL.md) |
-| To wire SaaS tools together, no app UI | [../automation-flows/SKILL.md](../automation-flows/SKILL.md) |
-| A spreadsheet as the deliverable itself | [../spreadsheet-ops/SKILL.md](../spreadsheet-ops/SKILL.md) |
-| A Notion workspace, not a published app | [../notion-connector/SKILL.md](../notion-connector/SKILL.md) |
 
 No-code is the right tool when ALL hold: there is a real app UI (screens + data + logic), the logic is mostly CRUD + a handful of rules, time-to-launch matters more than scale today, and you accept the platform owns your runtime. If logic is the heart of the product (pricing engine, matching algorithm, real-time anything), no-code is wrong even if the UI is simple — write code.
 
@@ -85,7 +82,7 @@ bookings:  { id, customer: ->customers, class: ->classes, status: [pending|paid|
 payments:  { id, booking: ->bookings, amount, provider_ref }   # via stripe
 ```
 
-Payments in any of these flows: see [../stripe/SKILL.md](../stripe/SKILL.md).
+Payments in any of these flows: use the provider's checkout and verify its webhooks — see [../webhooks/SKILL.md](../webhooks/SKILL.md).
 
 ## Build logic without footguns
 

@@ -18,16 +18,19 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Verify a Stripe webhook with the Stripe-Signature header and handle checkout.session.completed in my SaaS."
-    route_to: stripe
+    # rsc-sw D5: stripe retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Stripe's specific t=,v1= scheme, event model and stripe listen CLI belong to the specialized skill; webhooks covers only the generic case."
   - prompt: "Handle Resend and SendGrid bounce and complaint webhooks so our suppression list stays clean."
-    route_to: email-connector
+    # rsc-sw D5: email-connector retired; nothing in the catalog owns this
+    route_to: "none"
     why: "The point is deliverability suppression state, not generic receive-and-verify mechanics."
   - prompt: "Build a client that calls the GitHub REST API with auth, pagination and retries on the requests we initiate."
     route_to: api-connector-builder
     why: "That is the outbound client (we call them), the opposite direction from an inbound receiver."
   - prompt: "After an order webhook lands, branch across Slack, the database and an email in a multi-step flow with conditions."
-    route_to: automation-flows
+    # rsc-sw D5: automation-flows retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Post-landing orchestration; webhooks ends at 'enqueued' and the flow engine takes over from there."
   - prompt: "Tune our BullMQ worker concurrency and set up a dead-letter queue in Redis."
     route_to: redis

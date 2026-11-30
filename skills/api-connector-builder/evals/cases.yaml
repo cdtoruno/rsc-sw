@@ -24,10 +24,12 @@ should_not_trigger:
     route_to: api-design
     why: "Authoring a contract others will consume, not consuming someone else's. Opposite side of the boundary."
   - prompt: "Chain Gmail to Sheets to Slack into one automated if-this-then-that workflow."
-    route_to: automation-flows
+    # rsc-sw D5: automation-flows retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Multi-service orchestration across many tools, not building one connector for one vendor."
   - prompt: "Scrape the product prices off this storefront — it has no public API at all."
-    route_to: data-scraper
+    # rsc-sw D5: data-scraper retired; nothing in the catalog owns this
+    route_to: "none"
     why: "HTML/DOM scraping with no documented API; this skill requires a real API contract to obey."
   - prompt: "Pull the structured fields out of this LLM's free-text answer into JSON."
     route_to: structured-extraction

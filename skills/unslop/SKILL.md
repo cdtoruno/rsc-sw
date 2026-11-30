@@ -1,8 +1,8 @@
 ---
 name: unslop
-description: "Use when a text that leaves the session (email, post, README, message, landing copy) must sound like a person and carry no AI tells: rewrites it in the user's language fitted to the channel and relationship, and audits it against a named catalogue of tells (puffery, `not just X but Y`, rule of three, em dashes, filler, hedging). Fires on 'bro', 'hazlo más humano', 'que no suene a IA', 'más natural', 'unslop this'. NOT how the harness talks to the user (that is `orient`), NOT a reusable voice guide (that is `brand-voice`)."
+description: "Use when a text that leaves the session (email, post, README, message, landing copy) must sound like a person and carry no AI tells: rewrites it in the user's language fitted to the channel and relationship, and audits it against a named catalogue of tells (puffery, `not just X but Y`, rule of three, em dashes, filler, hedging). Fires on 'bro', 'hazlo más humano', 'que no suene a IA', 'más natural', 'unslop this'. NOT how the harness talks to the user (that is `orient`), NOT a reusable voice guide (outside the rsc-sw catalog)."
 tags: [unslop, human-writing, humano, natural-language, plain-language, ai-tells, editing, rewrite, bro, revisar-texto]
-recommends: [brand-voice, technical-writing]
+recommends: [technical-writing]
 profiles: [minimal, core, full]
 origin: risco
 ---
@@ -138,6 +138,4 @@ email or a document by accident.
 
 - **`orient`** owns how the harness talks to the user: STE-style, short, every answer stands alone.
   This skill is for text the user sends to someone else.
-- **`brand-voice`** owns the standing voice system across writers and channels.
 - **`technical-writing`** owns structure: what belongs in a tutorial, a reference, a README.
-- **`landing-copy`** owns conversion architecture. Clean its words only after it has chosen them.

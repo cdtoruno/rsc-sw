@@ -61,10 +61,11 @@ test('floor/SDD skills never count as overlap (a pipeline is not redundancy)', (
 });
 
 test('heavy domain fires when one non-floor domain has more than the threshold', () => {
-  const biz = ['finance-ops', 'invoicing', 'bookkeeping', 'pricing', 'sales-pipeline', 'lead-gen']; // 6 > 5
-  const r = audit({ cwd: project(biz), home: emptyHome() });
-  const heavy = r.heavyDomains.find((h) => h.domain.startsWith('Run a business'));
-  assert.ok(heavy, 'business domain flagged heavy');
+  // rsc-sw retired the business domain (D5); a platforms-heavy install is the same shape.
+  const platforms = ['vercel', 'netlify', 'cloudflare', 'railway', 'render', 'fly-io']; // 6 > 5
+  const r = audit({ cwd: project(platforms), home: emptyHome() });
+  const heavy = r.heavyDomains.find((h) => h.domain.startsWith('Ship & operate — platforms'));
+  assert.ok(heavy, 'platforms domain flagged heavy');
   assert.equal(heavy.count, 6);
 });
 

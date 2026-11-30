@@ -17,7 +17,8 @@ should_not_trigger:
     route_to: "nextjs"
     why: "Next.js RSC/App Router is not Astro."
   - prompt: "Write conversion copy for this landing page."
-    route_to: "landing-copy"
+    # rsc-sw D5: landing-copy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Copywriting belongs to landing-copy; Astro may implement it later."
   - prompt: "Configure Cloudflare DNS and workers."
     route_to: "cloudflare"

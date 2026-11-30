@@ -1,8 +1,8 @@
 ---
 name: email-deliverability
-description: "Use when mail already sent lands in spam, is rejected, or fails the Gmail/Yahoo bulk-sender checks and the fix is authentication and reputation, not the sending code: SPF/DKIM/DMARC alignment, domain warmup, spam-complaint rate, one-click unsubscribe, BIMI. NOT putting mail on the wire through a provider API (that is `email-connector`)."
+description: "Use when mail already sent lands in spam, is rejected, or fails the Gmail/Yahoo bulk-sender checks and the fix is authentication and reputation, not the sending code: SPF/DKIM/DMARC alignment, domain warmup, spam-complaint rate, one-click unsubscribe, BIMI. NOT putting mail on the wire through a provider API (outside the rsc-sw catalog)."
 tags: [email, deliverability, spf, dkim, dmarc, bimi, sender-reputation, bulk-sender]
-recommends: [email-connector, newsletter, cold-outreach, gdpr-privacy, data-policy]
+recommends: []
 origin: risco
 ---
 
@@ -19,14 +19,11 @@ and lose fast. Treat this as ops on a domain, not a code change.
 ## Not this skill
 
 - **Sending the mail at all** — provider SDK, `sendEmail()` seam, templates,
-  retries, batch caps, bounce/complaint webhooks → `../email-connector/SKILL.md`.
-  That skill feeds the suppression list; this one explains the reputation it
-  protects.
-- **Subject lines, open/click optimization, list growth** → `newsletter`.
-- **Outbound prospecting sequences, lead lists** → `cold-outreach` (deliverability
-  is a *constraint* on it, not the same job).
-- **Consent, lawful basis, retention of the address list** → `gdpr-privacy` and
-  `data-policy`. Unsubscribe *mechanics* live here; consent *law* does not.
+  retries, batch caps → a provider connector (`../api-connector-builder/SKILL.md`);
+  bounce/complaint callbacks → `../webhooks/SKILL.md`. They feed the suppression
+  list; this one explains the reputation it protects.
+- **Subject lines, list growth, outbound prospecting, consent law** → outside the rsc-sw catalog.
+  Unsubscribe *mechanics* live here; consent *law* does not.
 - **Handling the DKIM private key and provider API secrets** →
   `../security-audit/SKILL.md`.
 

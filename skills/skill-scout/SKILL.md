@@ -2,7 +2,7 @@
 name: skill-scout
 description: "Use when a specialized skill probably exists but is not loaded, when a task feels harder than it should because generic reasoning is doing a domain skill's job, when the work just delivered was a repeatable procedure worth turning into a skill or an agent, or when auditing coverage for holes. Resolves against what already exists — installed skills, catalog skills and agent files — then names the gap and emits the install command. NOT routing among skills you already have (that is `suggest`), NOT writing the artifact when none exists (that is `author-skill` for skills, `building-agents` for agents)."
 tags: [skill-discovery, capability-gap, meta, recommendations, coverage-audit]
-recommends: [suggest, author-skill, context-budget, continuous-learning, knowledge-ops]
+recommends: [suggest, author-skill, context-budget, knowledge-ops]
 origin: risco
 ---
 
@@ -92,9 +92,9 @@ Scout: "→ install `email-deliverability`"   # 'email' keyword hit; that skill 
                                              # DNS/SPF/inboxing, not copy. Wrong owner.
 
 # Good — situation + symptom match
-Task: "write the launch email for our new pricing tier"
-Scout: "Situation = marketing copy for a launch. → MISSING: `newsletter` (or `landing-copy`
-        if it's a page, not an email). Install one; here's why."
+Task: "add a Stripe checkout and verify its callbacks"
+Scout: "Situation = inbound payment events. → MISSING: `webhooks` (signature checks,
+        idempotency, retries). Install it; here's why."
 ```
 
 ## Scope check
@@ -166,4 +166,4 @@ One JSON object per line, append-only. `recommended_id` must be a real catalog i
 - `../author-skill/SKILL.md` — building a new skill when none exists. You own the *exists / missing / nonexistent* decision; the moment the verdict is NONEXISTENT (or WEAK-DESCRIPTION), hand off here.
 - `../building-agents/SKILL.md` — designing the agent when the gap is delegated work rather than in-conversation procedure (see *Skill or agent* above).
 - `context-budget` — when the loaded set is too heavy for the window. That is token budgeting of what *is* loaded; orthogonal to finding what is *absent*. (Not yet on disk; do not link until it ships.)
-- `continuous-learning` / `knowledge-ops` — when the pattern is a recurring *learning* to capture, not a missing skill to install. (Not yet on disk.)
+- `knowledge-ops` — when the pattern is a recurring *learning* to capture, not a missing skill to install.

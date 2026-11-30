@@ -1,8 +1,8 @@
 ---
 name: idea-refinement
-description: "Use when a rough product, service, workflow or feature idea needs divergent options and assumption pressure-testing before it becomes a spec. Produces a decision brief with alternatives, evidence gaps, Not Now and a cheap experiment. NOT requirements or acceptance criteria (`specify`), NOT market sizing (`market-research`)."
+description: "Use when a rough product, service, workflow or feature idea needs divergent options and assumption pressure-testing before it becomes a spec. Produces a decision brief with alternatives, evidence gaps, Not Now and a cheap experiment. NOT requirements or acceptance criteria (`specify`), NOT market sizing (outside the rsc-sw catalog)."
 tags: [ideation, idea-refinement, product-discovery, assumptions, decision-brief]
-recommends: [specify, market-research, competitor-watch, ab-testing]
+recommends: [specify, ab-testing]
 profiles: [core, full]
 origin: risco
 ---
@@ -56,7 +56,7 @@ Take the three strongest directions and try to disprove them. Check:
 - What dependency, incentive or trust failure could make the value impossible?
 - Which claim could be tested this week without building the product?
 
-State the strongest objection fairly. If an option survives only because a critical fact is unknown, label it **unverified**, not “promising.” Route market-size and demand evidence to `../market-research/SKILL.md`; route a named-rival comparison to `../competitor-watch/SKILL.md`.
+State the strongest objection fairly. If an option survives only because a critical fact is unknown, label it **unverified**, not “promising.” Market-size, demand and named-rival evidence are outside the rsc-sw catalog: ask the person for them instead of inventing them.
 
 ### 4. CONVERGE with explicit criteria
 

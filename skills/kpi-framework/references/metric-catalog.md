@@ -56,7 +56,7 @@ count. Every input is leading, controllable, and stated as a concrete instrument
   - cart-to-checkout completion rate
   - email/SMS opt-in among purchasers
   - product-page-to-cart rate for in-stock items
-- **Guardrails:** refund + return rate (catches aggressive upsell); CAC payback (hand economics to `../unit-economics/SKILL.md`).
+- **Guardrails:** refund + return rate (catches aggressive upsell); CAC payback (hand economics to outside the rsc-sw catalog).
 
 ## B2B sales-led
 

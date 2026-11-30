@@ -6,7 +6,8 @@ import { loadManifest } from '../scripts/lib/manifest.js';
 
 test('loads every local trigger and negative routing prompt', () => {
   const cases = loadRoutingCases();
-  assert.ok(cases.length >= 2996);
+  // 2996 with upstream's 273 skills; 1786 once rsc-sw D5 cut the catalog to 153.
+  assert.ok(cases.length >= 1786);
   assert.ok(cases.some(({ skill, section }) => skill === 'performance' && section === 'positive'));
   assert.ok(cases.some(({ routeTo }) => routeTo === 'scaling'));
 });

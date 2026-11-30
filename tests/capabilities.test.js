@@ -43,7 +43,9 @@ test('capabilities: enumerates installed skills, catalog skills and agents', () 
   const ids = caps.installed.map((s) => `${s.scope}:${s.id}`).sort();
   assert.deepEqual(ids, ['project:review', 'user:nextjs'], `got ${ids}`);
   assert.ok(caps.installed.every((s) => s.description), 'installed skills carry their description');
-  assert.ok(caps.available.length > 200, `expected the catalog, got ${caps.available.length}`);
+  // The whole catalog minus the two installed above — exact, so a truncated list cannot pass.
+  const catalog = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'manifest.json'), 'utf8')).counts.skills;
+  assert.equal(caps.available.length, catalog - 2, `expected the catalog, got ${caps.available.length}`);
   assert.ok(Array.isArray(caps.agents));
   assert.equal(typeof caps.agentsSupported, 'boolean');
 });

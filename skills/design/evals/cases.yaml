@@ -16,7 +16,8 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Write the hero headline, offer and CTA copy for our pricing page."
-    route_to: "landing-copy"
+    # rsc-sw D5: landing-copy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "The words on a conversion page belong to landing-copy; design builds the page around them."
   - prompt: "Where should the filter state live, in the URL or in the component, and how do we handle loading and errors?"
     route_to: "react"
@@ -25,7 +26,8 @@ should_not_trigger:
     route_to: "accessibility"
     why: "Conformance remediation is the accessibility skill's job."
   - prompt: "Create our logo brief and a full brand book with print colours."
-    route_to: "brand-identity"
+    # rsc-sw D5: brand-identity retired; nothing in the catalog owns this
+    route_to: "none"
     why: "A brand system for every medium is brand-identity; design consumes it with --keep palette,type."
   - prompt: "Set up Next.js App Router routing and server actions for these pages."
     route_to: "nextjs"

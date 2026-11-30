@@ -20,7 +20,7 @@ import { listBackups, restoreBackup, whereKept } from './lib/backups.js';
 import { runUpgrade } from './lib/upgrade.js';
 import { diagnose, repair } from './lib/repair.js';
 import { DEFAULT_SKILL_FLOOR, withDefaultSkillFloor } from './lib/default-skill-floor.js';
-import { RETIRED_SKILLS, replaceRetired } from './lib/retired-skills.js';
+import { RETIRED_SKILLS, replaceRetired, retiredNotice } from './lib/retired-skills.js';
 import { readManifest, writeManifest } from './lib/manifest-file.js';
 import { versionReport } from './lib/versions.js';
 import { templateAssets, targetName } from './lib/tools-skeleton.js';
@@ -689,6 +689,9 @@ function printContextBudget(b) {
 }
 
 async function syncDeclared(targets, dry = false) {
+  // A declared skill rsc-sw retired with no successor (D5) is dropped by the sync, never failed on:
+  // the person is told once, and the living list in .rsc.json stops naming it.
+  for (const id of readManifest()?.skills || []) if (RETIRED_SKILLS[id] === null) say(retiredNotice(id));
   for (const t of targets) {
     const result = await syncInstalled({ target: t, dryRun: dry });
     const verb = dry ? 'Would sync' : 'Synced';
@@ -839,13 +842,16 @@ async function main() {
       return runReassessment();
     case 'add': {
       if (!hasDeclaredHarness()) return onboardingRequired(onboardingInput(targets));
-      // A retired id is not unknown: it has a successor, and old notes, scripts and agents still
-      // name it. Say so in one line and add the successor instead.
+      // A retired id is not unknown: old notes, scripts and agents still name it. Say so in one line
+      // and add the successor instead — or, for a skill rsc-sw retired with none (D5), add nothing.
       const asked = requestedIds();
-      for (const id of asked.filter((id) => Object.hasOwn(RETIRED_SKILLS, id))) {
-        say(`${id} was retired and replaced by ${RETIRED_SKILLS[id]} — adding ${RETIRED_SKILLS[id]}.`);
-      }
+      for (const id of asked.filter((id) => Object.hasOwn(RETIRED_SKILLS, id))) say(retiredNotice(id));
       const requested = replaceRetired(asked);
+      if (asked.length && !requested.length) {
+        say('Nothing to add: every skill asked for was retired from rsc-sw.');
+        process.exitCode = 1;
+        return;
+      }
       const selected = classifyRequested(requested);
       if (reportUnknown(selected.unknown)) return;
       const ids = withDefaultSkillFloor(selected.skills);

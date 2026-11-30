@@ -31,7 +31,8 @@ should_not_trigger:
     route_to: data-cleaning
     why: "Fixing dirty source data — reporting assumes a trustworthy source and only gates on freshness, it does not clean."
   - prompt: "Just wire up a generic cron job that runs this script nightly."
-    route_to: automation-flows
+    # rsc-sw D5: automation-flows retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Generic scheduling/plumbing for any job with no report shape — reporting uses a scheduler but does not teach scheduling-in-general."
 
 capability:

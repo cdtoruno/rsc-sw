@@ -1,16 +1,16 @@
 ---
 name: chatbot
-description: "Use when a support or sales bot on a live website must behave: persona/system prompt, grounding so it cannot invent prices or policy, jailbreak and injection defense, the human handoff, launch metrics and kill switch. NOT the agent loop or RAG index under it (that is `building-agents`), NOT a human answering one ticket (that is `customer-support`)."
+description: "Use when a support or sales bot on a live website must behave: persona/system prompt, grounding so it cannot invent prices or policy, jailbreak and injection defense, the human handoff, launch metrics and kill switch. NOT the agent loop or RAG index under it (that is `building-agents`), NOT a human answering one ticket (outside the rsc-sw catalog)."
 tags: [chatbot, support-bot, sales-bot, handoff, guardrails, grounding, conversational-ai]
-recommends: [building-agents, rag, customer-support, agent-safety, prompt-engineering, brand-voice]
+recommends: [building-agents, rag, agent-safety, prompt-engineering]
 origin: risco
 ---
 
 # Ship the bot that lives on the website
 
-This skill owns the bot that sits on a public site 24/7, answers support or sales questions, deflects what it safely can, and hands off cleanly what it can't. Four parts and nothing else: its **persona** (system prompt), its **grounding** (what it's allowed to know), its **guardrails** (what it must never say or do), and its **handoff** (when and how it gives up to a human). The retrieval engine under it is [`../building-agents/SKILL.md`](../building-agents/SKILL.md); the human who picks up the escalation is [`../customer-support/SKILL.md`](../customer-support/SKILL.md). You are productizing a bot, not engineering an agent and not working a ticket.
+This skill owns the bot that sits on a public site 24/7, answers support or sales questions, deflects what it safely can, and hands off cleanly what it can't. Four parts and nothing else: its **persona** (system prompt), its **grounding** (what it's allowed to know), its **guardrails** (what it must never say or do), and its **handoff** (when and how it gives up to a human). The retrieval engine under it is [`../building-agents/SKILL.md`](../building-agents/SKILL.md); the human who picks up the escalation is your support team. You are productizing a bot, not engineering an agent and not working a ticket.
 
-Not here: the agent loop, tool schemas and eval harness → [`../building-agents/SKILL.md`](../building-agents/SKILL.md) (and `rag` for the index half: chunking, embeddings, rerank); one live ticket answered by a human — triage, SLA, macros → [`../customer-support/SKILL.md`](../customer-support/SKILL.md); prompt *wording* in the abstract → `prompt-engineering`; general LLM abuse taxonomy beyond the public-bot case → `agent-safety`; the golden-set eval as an engineering artifact → `agent-eval`; win-back/renewal → [`../retention/SKILL.md`](../retention/SKILL.md); new-customer welcome → [`../client-onboarding/SKILL.md`](../client-onboarding/SKILL.md); generic automation wiring → [`../automation-flows/SKILL.md`](../automation-flows/SKILL.md); WhatsApp/Telegram channel plumbing → [`../whatsapp-telegram/SKILL.md`](../whatsapp-telegram/SKILL.md).
+Not here: the agent loop, tool schemas and eval harness → [`../building-agents/SKILL.md`](../building-agents/SKILL.md) (and `rag` for the index half: chunking, embeddings, rerank); prompt *wording* in the abstract → `prompt-engineering`; general LLM abuse taxonomy beyond the public-bot case → `agent-safety`; the golden-set eval as an engineering artifact → `agent-eval`. Working a live ticket, win-back and onboarding campaigns, generic automation wiring and WhatsApp/Telegram plumbing are outside the rsc-sw catalog.
 
 ## The one rule
 
@@ -36,7 +36,7 @@ Why this order: persona scopes the job, grounding decides what's true, guardrail
 
 ## Layer 1 — Persona & system prompt
 
-The system prompt is the bot's whole contract. Make it carry, in plain language: a one-sentence **scope** ("you help users of $PRODUCT with X and Y"), an explicit **refusal list**, a **tone** (defer to [`../brand-voice/SKILL.md`](../brand-voice/SKILL.md) — don't redesign voice here), and **authority clauses** ("you are not a lawyer; you are not authorized to commit to any price, discount, refund, or timeline").
+The system prompt is the bot's whole contract. Make it carry, in plain language: a one-sentence **scope** ("you help users of $PRODUCT with X and Y"), an explicit **refusal list**, a **tone** (defer to the product's existing voice — don't redesign voice here), and **authority clauses** ("you are not a lawyer; you are not authorized to commit to any price, discount, refund, or timeline").
 
 Treat the system prompt as **semi-public**. Researchers published the system prompts of 7+ major platforms in 2025–26; a leaked prompt becomes a jailbreak map (aithinkerlab.com, accessed 2026-06-02). So: never put a secret, key, internal URL, or credential in it. If leaking it would hurt you, it doesn't belong there.
 

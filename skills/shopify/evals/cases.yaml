@@ -19,7 +19,8 @@ should_not_trigger:
     route_to: wordpress
     why: "WooCommerce/PHP/WP plugin model, not Liquid + shopify.*.toml + GraphQL Admin API."
   - prompt: "Integrate Stripe Checkout and subscription billing into our SaaS app."
-    route_to: stripe
+    # rsc-sw D5: stripe retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Non-Shopify payment system; Shopify Payments/checkout is in-platform only."
   - prompt: "Build the React/RSC frontend and routing for our headless storefront."
     route_to: nextjs

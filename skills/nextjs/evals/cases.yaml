@@ -33,7 +33,8 @@ should_not_trigger:
     route_to: "none"
     why: "Pages Router work, which the skill explicitly excludes — it notes the difference and defers to the Next.js Pages docs rather than handling it."
   - prompt: "Build the SEO content strategy and JSON-LD keyword plan for our launch — what should the articles target?"
-    route_to: "marketing"
+    # rsc-sw D5: marketing retired; nothing in the catalog owns this
+    route_to: "none"
     why: "SEO/GEO strategy and content decisions belong to marketing; this skill only emits the metadata tags, it does not decide the content."
 
 capability:

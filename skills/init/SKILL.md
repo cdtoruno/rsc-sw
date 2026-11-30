@@ -124,7 +124,6 @@ command over for another tab. Never install without the confirm; it changes thei
 | Always | `harness` — the control plane that scaffolds and governs the workspace |
 | Software backend | `fastapi` / `go`, `postgresdb` |
 | Software frontend | `nextjs` / `flutter`, `design` |
-| Marketing / landing / decks / teaching | `marketing`, `presentations`, `course-storytelling` |
 | AI agents | `building-agents` |
 | Shipping, security, wiring external tools | `security-audit`, `deployment` |
 

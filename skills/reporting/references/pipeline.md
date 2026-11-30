@@ -206,8 +206,5 @@ part of owning the report, not a failure.
 
 ## Boundary reminders
 
-- The **transport** (SMTP/Gmail/Drive upload) is [`email-connector`](../../email-connector/SKILL.md)
-  / [`google-workspace`](../../google-workspace/SKILL.md) — this pipeline calls it, never reimplements it.
-- **Spreadsheet output** for analysts → [`spreadsheet-ops`](../../spreadsheet-ops/SKILL.md).
-- **Notion / living-doc destination** → [`notion-connector`](../../notion-connector/SKILL.md).
-- **Generic multi-step job wiring** beyond the report → [`automation-flows`](../../automation-flows/SKILL.md).
+- The **transport** (SMTP/Gmail/Drive upload) is a connector of its own (build one with
+  [`api-connector-builder`](../../api-connector-builder/SKILL.md)) — this pipeline calls it, never reimplements it.

@@ -22,13 +22,15 @@ should_not_trigger:
     route_to: shopify
     why: Commerce storefront, not a general-purpose app.
   - prompt: "Connect my Stripe payments to a Google Sheet, no app needed"
-    route_to: automation-flows
+    # rsc-sw D5: automation-flows retired; nothing in the catalog owns this
+    route_to: "none"
     why: Tool-to-tool wiring with no app UI.
   - prompt: "Set up a blog / content site"
     route_to: wordpress
     why: CMS / content site, not an app with custom data + logic.
   - prompt: "Clean up and pivot this spreadsheet of sales data"
-    route_to: spreadsheet-ops
+    # rsc-sw D5: spreadsheet-ops retired; nothing in the catalog owns this
+    route_to: "none"
     why: The sheet itself is the deliverable, not a backend for an app.
 
 capability:

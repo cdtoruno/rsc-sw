@@ -22,8 +22,7 @@ Backend not in Nitro/JS → [`fastapi`](../fastapi/SKILL.md), [`go`](../go/SKILL
 [`laravel`](../laravel/SKILL.md). Test *strategy* beyond the Vitest + `@vue/test-utils` +
 `@nuxt/test-utils` setup named here → [`e2e-testing`](../e2e-testing/SKILL.md) /
 [`testing-web`](../testing-web/SKILL.md). Generic security review →
-[`security-audit`](../security-audit/SKILL.md); SEO/content strategy →
-[`marketing`](../marketing/SKILL.md); component visual language → [`design`](../design/SKILL.md).
+[`security-audit`](../security-audit/SKILL.md); component visual language → [`design`](../design/SKILL.md).
 
 ## First: detect Nuxt vs plain Vue, and the version
 

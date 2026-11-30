@@ -195,8 +195,8 @@ async function PageGood({ params }: { params: Promise<{ id: string }> }) {
 
 The App Router emits `<title>`, `<meta>`, OpenGraph/Twitter tags, `sitemap.xml`, and `robots.txt`
 from code (identical API on v15/v16). Build-side patterns → `references/metadata.md`; the strategy
-side — JSON-LD, GEO, keyword research — is `../marketing/SKILL.md`'s
-(`../marketing/references/seo-geo.md`): this skill emits the tags, that one picks the content.
+side — JSON-LD, GEO, keyword research — is outside the rsc-sw catalog: this skill emits the tags,
+not the content strategy behind them.
 
 - `metadata`/`generateMetadata` are **Server-Component-only** — one or the other per file (static
   object when known at build; async `generateMetadata` when it depends on `params`/data, wrapped in

@@ -1,8 +1,8 @@
 ---
 name: source-grounded-development
-description: "Use when implementation or review depends on current version-specific framework, SDK, protocol or platform behaviour and memory is unsafe. Detects exact local versions, verifies primary sources, tests applicability and marks unknowns. NOT a standalone cited memo (`research-ops`), NOT diagnosis of a reproduced failure (`debug`)."
+description: "Use when implementation or review depends on current version-specific framework, SDK, protocol or platform behaviour and memory is unsafe. Detects exact local versions, verifies primary sources, tests applicability and marks unknowns. NOT a standalone cited memo (outside the rsc-sw catalog), NOT diagnosis of a reproduced failure (`debug`)."
 tags: [official-docs, primary-sources, version-detection, implementation, verification]
-recommends: [research-ops, decision-records, debug, technical-writing]
+recommends: [decision-records, debug, technical-writing]
 profiles: [core, full]
 origin: risco
 ---
@@ -11,7 +11,7 @@ origin: risco
 
 Use this when correctness depends on what a framework, SDK, API, standard or hosted platform **does now for the exact version in this repository**. The deliverable is still code, a review or an implementation decision; sources are the evidence behind it, not a separate essay.
 
-This is narrower than `../research-ops/SKILL.md`: research-ops answers an open question with a cited memo. Here, the question exists because a concrete change cannot safely proceed from memory.
+This is narrower than a research memo (outside the rsc-sw catalog), which answers an open question with citations. Here, the question exists because a concrete change cannot safely proceed from memory.
 
 ## The loop
 
@@ -98,7 +98,7 @@ Do not use this skill as a reason to delay reversible work indefinitely. If a pr
 | Smell | Correction |
 |---|---|
 | A reproduced bug is replaced by a docs tour | `debug` owns diagnosis; use this only for the disputed versioned claim. |
-| A broad open question is forced into implementation | Route the cited memo to `research-ops`. |
+| A broad open question is forced into implementation | Stop: a cited research memo is outside the rsc-sw catalog; ask the person to settle the question first. |
 | A lasting architecture choice disappears into a task summary | Preserve it in `decision-records` with this ledger as evidence. |
 | A search result or secondary article is presented as official | Follow it to the primary source or mark the claim unverified. |
 | “Latest docs” are read before the lockfile | Detect the local version and mode first; then choose applicable docs. |

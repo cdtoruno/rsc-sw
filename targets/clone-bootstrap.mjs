@@ -98,7 +98,30 @@ export function readManifest(root) {
   // Retired skills read as their successors. Canonical map: scripts/lib/retired-skills.js — inlined
   // because this file cannot import anything, and tests/retired-skills.test.js holds the two equal.
   const RETIRED = { eli5: 'orient', 'show-me': 'orient', bro: 'unslop', 'design-loop': 'design', 'design-dna': 'design', 'motion-craft': 'design', 'ui-engineering': 'ux', sdd: 'asdd', 'secure-coding': 'security-audit', 'security-scan': 'security-audit' };
-  const skills = [...new Set(ids(parsed.skills).map((id) => (Object.hasOwn(RETIRED, id) ? RETIRED[id] : id)))];
+  // rsc-sw D5: retired from the software-only catalog with no successor — dropped, as replaceRetired does.
+  const DROPPED = new Set((
+    'ads article-writing automation-flows automation-strategy bookkeeping brand-identity'
+    + ' ' + 'brand-voice calendar-scheduling case-studies client-onboarding cold-outreach community'
+    + ' ' + 'competitor-watch compliance content-engine continuous-learning contracts course-builder'
+    + ' ' + 'course-storytelling customer-research customer-support data-policy data-scraper'
+    + ' ' + 'deep-learning document-processing e-signature email-connector fable-operator finance-ops'
+    + ' ' + 'financial-model finetuning fundraising game-design game-storytelling gamedev-multiplayer'
+    + ' ' + 'gamedev-pathing gamedev-physics gamedev-shaders gamedev-shipping gdpr-privacy godot'
+    + ' ' + 'google-workspace grants hiring instagram-api inventory investor-materials invoicing'
+    + ' ' + 'ip-trademark landing-copy lead-gen level-design linkedin-api linkedin-carousels'
+    + ' ' + 'linkedin-content linkedin-outreach linkedin-strategy logistics-ops machine-learning make'
+    + ' ' + 'market-research marketing medium-publishing medium-strategy medium-writing meeting-notes'
+    + ' ' + 'n8n newsletter nlp notion-connector offer-design open-weights people-ops pitch-deck'
+    + ' ' + 'podcast power-automate presentations press-kit pricing procurement project-ops proposals'
+    + ' ' + 'remotion-video research-ops retention review-management roast-me sales-funnel'
+    + ' ' + 'sales-pipeline scroll-film seo-geo shortform-editing shortform-ideation'
+    + ' ' + 'shortform-packaging shortform-strategy social-publisher sop-builder spreadsheet-ops'
+    + ' ' + 'stripe terms-conditions tiktok-api training-data translation-l10n unit-economics unity'
+    + ' ' + 'unreal unsloth variant-explorer video-shorts viral-score vllm vsl-script webinar'
+    + ' ' + 'whatsapp-telegram youtube-api youtube-ideation youtube-packaging youtube-strategy'
+    + ' ' + 'youtube-thumbnails zapier'
+  ).split(' '));
+  const skills = [...new Set(ids(parsed.skills).filter((id) => !DROPPED.has(id)).map((id) => (Object.hasOwn(RETIRED, id) ? RETIRED[id] : id)))];
   const own = ids(parsed.ownSkills);
   // A manifest with nothing declared is not a clone waiting to be equipped; there is nothing to offer.
   if (!skills.length && !own.length) return { state: 'absent' };

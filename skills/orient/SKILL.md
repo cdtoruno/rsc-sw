@@ -93,5 +93,4 @@ hook says so; the rule also holds for every reply, commit, pull request and docu
 
 - "Install the missing skill?" belongs to `suggest`.
 - A text the person sends to others (email, post, README) belongs to `unslop`.
-- Visual identity is `design`; a deck someone presents from is `presentations`; a course with
-  exercises is `course-builder`.
+- Visual identity is `design`.

@@ -3,8 +3,8 @@
 Deep dive behind the "Metadata & SEO" section of `SKILL.md`. This is the **build-side** layer:
 how the App Router emits `<title>`, `<meta>`, OpenGraph/Twitter tags, `sitemap.xml`, and
 `robots.txt`. For the *content/strategy* layer — keyword research, JSON-LD schema choice, GEO
-(getting cited by AI engines), and Core Web Vitals as a ranking signal — see
-`../../marketing/references/seo-geo.md`. Sources: the Next.js `generate-metadata`,
+(getting cited by AI engines), and Core Web Vitals as a ranking signal — that is outside the
+rsc-sw catalog. Sources: the Next.js `generate-metadata`,
 `metadata/sitemap`, `metadata/robots`, and `metadata/opengraph-image` API docs.
 
 The Metadata API works the same on Next.js 15 and 16. `metadata`/`generateMetadata` are
@@ -187,8 +187,8 @@ export default function robots(): MetadataRoute.Robots {
 
 For the **AI-crawler** stance (allowing retrieval/citation bots like `OAI-SearchBot`/`PerplexityBot`
 while optionally opting out of training crawlers like `GPTBot`/`ClaudeBot`/`Google-Extended`), the
-per-bot `robots.txt` policy lives in `../../marketing/references/seo-geo.md` — keep the `robots.ts`
-`rules` array in sync with the policy decided there.
+per-bot `robots.txt` policy is a content decision outside the rsc-sw catalog — keep the `robots.ts`
+`rules` array in sync with the policy the project decided.
 
 ## What to verify on review
 
@@ -201,8 +201,8 @@ per-bot `robots.txt` policy lives in `../../marketing/references/seo-geo.md` —
 
 ## See Also
 
-- `../../marketing/references/seo-geo.md` — keyword research, JSON-LD schema, GEO (AI-engine citation),
-  per-engine optimization, and the SEO/GEO QA gate. This file emits the tags; that file decides the
-  strategy and content structure behind them.
+- Keyword research, JSON-LD schema, GEO (AI-engine citation), per-engine optimization and the
+  SEO/GEO QA gate are outside the rsc-sw catalog. This file emits the tags; the strategy and content
+  structure behind them are decided elsewhere.
 - `performance.md` — Core Web Vitals (LCP/CLS/INP), a direct ranking signal.
 - `data-and-caching.md` — `React.cache` dedupe so metadata and the page share one query.

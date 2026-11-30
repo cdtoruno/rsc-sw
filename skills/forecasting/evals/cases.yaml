@@ -18,13 +18,16 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Build a 3-year P&L from our pricing and hiring assumptions."
-    route_to: financial-model
+    # rsc-sw D5: financial-model retired; nothing in the catalog owns this
+    route_to: "none"
     why: Assumption- and driver-based projection, not extrapolation of a historical time series.
   - prompt: "Compute our blended CAC and LTV and the payback period."
-    route_to: unit-economics
+    # rsc-sw D5: unit-economics retired; nothing in the catalog owns this
+    route_to: "none"
     why: Margin and unit metrics with no forward time-series component.
   - prompt: "Given expected demand, set reorder points and safety stock."
-    route_to: inventory
+    # rsc-sw D5: inventory retired; nothing in the catalog owns this
+    route_to: "none"
     why: Stock sizing consumes a forecast; it does not produce one.
   - prompt: "There are duplicate and missing rows in the sales export — fix it before anything else."
     route_to: data-cleaning

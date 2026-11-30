@@ -13,8 +13,9 @@ test('manifest lists all skills with required fields', () => {
 
 test('manifest publishes the complete agent and command surfaces with source receipts', () => {
   const m = buildManifest();
-  assert.equal(m.counts.agents, 34);
-  assert.equal(m.counts.commands, 53);
+  // rsc-sw D5: 2 ML agents (and their 2 command aliases) left with `machine-learning`.
+  assert.equal(m.counts.agents, 32);
+  assert.equal(m.counts.commands, 51);
   assert.equal(m.counts.fixedCommands, 20);
   assert.equal(m.agents.length, m.counts.agents);
   assert.equal(m.commands.length, m.counts.commands);

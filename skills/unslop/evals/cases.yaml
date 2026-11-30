@@ -34,7 +34,8 @@ should_not_trigger:
     why: "How the harness explains things to the user is orient's voice and ladder, not a text for others."
 
   - prompt: "Define how our company should sound across the blog, support replies and job ads."
-    route_to: "brand-voice"
+    # rsc-sw D5: brand-voice retired; nothing in the catalog owns this
+    route_to: "none"
     why: "A standing voice system across channels is brand-voice, not a one-text audit."
 
   - prompt: "Split this mixed README into a tutorial and an API reference with runnable examples."
@@ -42,11 +43,13 @@ should_not_trigger:
     why: "Document structure is technical-writing; unslop edits words, it does not decide document modes."
 
   - prompt: "Write the hero headline, the offer and the CTA for our pricing page."
-    route_to: "landing-copy"
+    # rsc-sw D5: landing-copy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Conversion architecture and net-new copy belong to landing-copy; the audit comes after."
 
   - prompt: "Translate this announcement into Catalan and adapt the date formats."
-    route_to: "translation-l10n"
+    # rsc-sw D5: translation-l10n retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Translation and locale adaptation are owned elsewhere, even though good prose matters there too."
 
 capability:

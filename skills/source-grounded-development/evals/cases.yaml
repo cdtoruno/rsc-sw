@@ -16,7 +16,8 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Research whether passkeys improve consumer login conversion and deliver a cited memo."
-    route_to: research-ops
+    # rsc-sw D5: research-ops retired; nothing in the catalog owns this
+    route_to: "none"
     why: "The artifact is a standalone research memo, not an implementation grounded in an installed version."
   - prompt: "The checkout test fails on every third retry; reproduce it and find the root cause."
     route_to: debug

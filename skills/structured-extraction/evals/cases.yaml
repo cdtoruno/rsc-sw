@@ -29,7 +29,8 @@ should_trigger:
 # multi-node pipeline, an offline accuracy scorecard, or a retrieval index.
 should_not_trigger:
   - prompt: "Get the text and tables out of this scanned PDF."
-    route_to: "document-processing"
+    # rsc-sw D5: document-processing retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Produces the unstructured text this skill consumes; bytes-out, not schema-out."
 
   - prompt: "Help me write a better system prompt with few-shot examples for my chatbot."

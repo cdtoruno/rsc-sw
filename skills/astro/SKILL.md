@@ -2,7 +2,7 @@
 name: astro
 description: "Use when building a content-driven or marketing site with Astro 6: static-first pages, islands and partial hydration, content collections, server islands, per-route on-demand rendering, deploy adapters, and Astro 5→6 migration. NOT app-router React with server actions and heavy client interactivity (that is `nextjs`)."
 tags: [astro, ssg, islands, content-collections, partial-hydration, marketing-site, frameworks]
-recommends: [landing-copy, seo-geo, vercel, cloudflare, netlify]
+recommends: [vercel, cloudflare, netlify]
 origin: risco
 ---
 
@@ -251,7 +251,7 @@ advisory and never fail the run.
 
 - `../nextjs/SKILL.md` — when the project is really an app-router React app with server actions and
   heavy client interactivity, not a content/marketing site.
-- `../landing-copy/SKILL.md` and `../seo-geo/SKILL.md` — this skill builds the site; those write the
-  copy and decide the SEO/structured-data strategy that fills it.
+- The copy and the SEO/structured-data strategy that fills the site are outside the rsc-sw catalog —
+  this skill builds the site.
 - `../vercel/SKILL.md`, `../netlify/SKILL.md`, `../cloudflare/SKILL.md` — platform mechanics (DNS,
   env, build settings) once the code and adapter are ready.

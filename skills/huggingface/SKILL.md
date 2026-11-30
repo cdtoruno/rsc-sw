@@ -1,6 +1,6 @@
 ---
 name: huggingface
-description: "Use when running open models or working on the Hugging Face platform — the Inference Providers router or InferenceClient, Hub repos via the hf CLI, a dedicated Inference Endpoint with scale-to-zero, a Gradio Space with ZeroGPU, picking an open model by task/license/size, or loading one locally with transformers. NOT serving locally on your own machine (that is `ollama`), NOT renting your own GPU box (that is `runpod`), NOT hosted creative image APIs (that is `replicate-images`), NOT fine-tuning with trl/peft (that is `finetuning`)."
+description: "Use when running open models or working on the Hugging Face platform — the Inference Providers router or InferenceClient, Hub repos via the hf CLI, a dedicated Inference Endpoint with scale-to-zero, a Gradio Space with ZeroGPU, picking an open model by task/license/size, or loading one locally with transformers. NOT serving locally on your own machine (that is `ollama`), NOT renting your own GPU box (that is `runpod`), NOT hosted creative image APIs (that is `replicate-images`), NOT fine-tuning with trl/peft (outside the rsc-sw catalog)."
 tags: [huggingface, inference-providers, transformers, model-hub, inference-endpoints, spaces, ai-infra]
 recommends: [ollama, runpod, modal, replicate, together-fireworks, fal, rag, embeddings-search, prompt-engineering, llm-pipeline, ai-media]
 origin: risco
@@ -21,7 +21,7 @@ The whole skill is choosing the right surface for the job and proving it works: 
 response, a live endpoint URL, a pushed repo commit. If the model is open and the workflow
 lives on huggingface.co, you are in the right place. Operating the GPU box yourself is
 [`../ollama/SKILL.md`](../ollama/SKILL.md) (your machine) or [`../runpod/SKILL.md`](../runpod/SKILL.md)
-(a rented box); training weights is [`../finetuning/SKILL.md`](../finetuning/SKILL.md).
+(a rented box); training weights is outside the rsc-sw catalog.
 
 ## Decision: how should I run this model?
 

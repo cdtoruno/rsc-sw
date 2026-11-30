@@ -23,7 +23,7 @@ an old MV2 extension to MV3. Facts dated 2026-06-02 from developer.chrome.com.
 5. **Privacy practices form.** You must disclose what data you collect and why,
    certify you do not sell it for unrelated purposes, and provide a
    **privacy-policy URL** if you collect any user data. The legal copy itself is
-   out of scope here — see `../gdpr-privacy/SKILL.md` and `../data-policy/SKILL.md`;
+   out of scope here (and outside the rsc-sw catalog);
    this skill only tells you the URL plugs into this form.
 6. **Permission justifications.** For each permission and each broad host match,
    the form asks why. Write one concrete sentence per permission. Vague answers

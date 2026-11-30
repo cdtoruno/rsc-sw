@@ -51,7 +51,7 @@ test('3 · the installed set contains the three layers, chain included', () => {
 test('4 · and it stays the harness, not the whole catalog', () => {
   const skills = planFor('software', 'complex').policy.skills;
   assert.ok(skills.length < 60, `installed ${skills.length}; the catalog is not the harness (context-budget)`);
-  assert.ok(!skills.includes('godot') && !skills.includes('n8n'), 'domain skills still arrive on demand');
+  assert.ok(!skills.includes('django') && !skills.includes('aws-essentials'), 'domain skills still arrive on demand');
 });
 
 test('5 · asking for a profile is refused with what replaced it, not with a stack trace', () => {

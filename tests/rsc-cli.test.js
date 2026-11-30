@@ -68,7 +68,8 @@ test('rsc catalog dumps the full catalog with install state and descriptions', (
   });
   assert.equal(result.status, 0, result.stderr);
   const lines = result.stdout.trim().split('\n');
-  assert.ok(lines.length >= 200, `expected the full catalog, got ${lines.length} lines`);
+  const catalog = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8')).counts.skills;
+  assert.equal(lines.length, catalog, `expected the full catalog, got ${lines.length} lines`);
   assert.ok(lines.every((l) => /^\S+\t(installed|available)\t.+/.test(l)), 'each line is id<TAB>state<TAB>description');
   const nextjs = lines.find((l) => l.startsWith('nextjs\t'));
   assert.ok(nextjs && /next\.js/i.test(nextjs), `nextjs row carries its description: ${nextjs}`);

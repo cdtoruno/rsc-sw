@@ -317,10 +317,11 @@ test('drift-check: every prose link in the shipped catalog resolves', () => {
 
 test('drift-check: the catalog check actually examines the catalog', () => {
   // Without this, a refactor that broke extraction would make the test above pass over nothing —
-  // green because it stopped looking. Measured at 812 when written; the floor leaves room to
-  // remove content without tripping, but not to silently stop scanning.
+  // green because it stopped looking. Measured at 812 when written, and at 656 after rsc-sw D5 cut
+  // the catalog to 153 skills; the floor leaves room to remove content without tripping, but not to
+  // silently stop scanning.
   const r = checkCatalog({ root: REPO });
-  assert.ok(r.claims > 700, `expected >700 prose link claims in the catalog, got ${r.claims}`);
+  assert.ok(r.claims > 600, `expected >600 prose link claims in the catalog, got ${r.claims}`);
 });
 
 test('drift-check: scanTree reports how much it skipped, so silence stays auditable', () => {

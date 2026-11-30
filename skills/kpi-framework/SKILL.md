@@ -2,7 +2,7 @@
 name: kpi-framework
 description: "Use when a team must decide what to measure before building anything — picking one north-star metric, separating leading input drivers from lagging outputs, adding guardrails so a number cannot be gamed, and setting a target that is not arbitrary. NOT the live dashboard that displays them (that is `dashboard`), NOT instrumenting the events (that is `analytics`), NOT the recurring board report (that is `reporting`)."
 tags: [north-star-metric, leading-vs-lagging, input-metrics, guardrail-metrics, target-setting, vanity-metrics, kpi-tree]
-recommends: [analytics, dashboard, reporting, ab-testing, forecasting, business-intelligence, unit-economics, project-ops]
+recommends: [analytics, dashboard, reporting, ab-testing, forecasting, business-intelligence]
 origin: risco
 ---
 
@@ -194,6 +194,6 @@ When the metric definition doc is complete, route the downstream work:
 - Recurring narrative around the numbers → `../reporting/SKILL.md`
 - Designing a test to move a specific input → `../ab-testing/SKILL.md`
 - Projecting a metric forward in time → `../forecasting/SKILL.md`
-- Cash/revenue economics, CAC/LTV behind the metric → `../unit-economics/SKILL.md`
-- Wiring KRs into an operating cadence → `../project-ops/SKILL.md`
+- Cash/revenue economics, CAC/LTV behind the metric → outside the rsc-sw catalog
+- Wiring KRs into an operating cadence → outside the rsc-sw catalog
 - Standing analytics models behind it all → `../business-intelligence/SKILL.md`

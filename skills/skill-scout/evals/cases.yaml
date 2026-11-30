@@ -38,7 +38,8 @@ should_not_trigger:
     why: "Token budgeting of what IS loaded — orthogonal to finding what's missing. context-budget owns the loaded-set optimization."
 
   - prompt: "Save this debugging lesson so we remember the fix next time."
-    route_to: continuous-learning
+    # rsc-sw D5: continuous-learning retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Capturing a recurring learning into the knowledge base, not detecting a missing skill. continuous-learning owns capture."
 
   - prompt: "Consolidate our scattered runbooks into one searchable knowledge base."

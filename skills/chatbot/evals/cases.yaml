@@ -19,16 +19,19 @@ should_not_trigger:
     route_to: building-agents
     why: "That's the engine under the bot (the index/retrieval half), not the bot's persona/guardrails/handoff. Skill explicitly routes the index to building-agents (and rag)."
   - prompt: "Draft a reply to this angry customer who's threatening to cancel over a billing error."
-    route_to: customer-support
+    # rsc-sw D5: customer-support retired; nothing in the catalog owns this
+    route_to: "none"
     why: "A human answering one live ticket — triage/SLA/tone on a real conversation — not the autonomous website bot."
   - prompt: "Improve the wording of this prompt so the answers are more concise and less repetitive."
     route_to: prompt-engineering
     why: "Abstract prompt-wording craft with no bot, no grounding contract, no handoff — that's prompt-engineering."
   - prompt: "Wire our bot's outgoing messages to be delivered over WhatsApp and Telegram."
-    route_to: whatsapp-telegram
+    # rsc-sw D5: whatsapp-telegram retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Channel/transport plumbing, not the bot's persona or behavior contract."
   - prompt: "Set up a win-back campaign to re-engage customers who churned last quarter."
-    route_to: retention
+    # rsc-sw D5: retention retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Renewal/win-back program, not a website assistant."
 
 capability:

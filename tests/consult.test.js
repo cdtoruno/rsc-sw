@@ -57,8 +57,9 @@ test('low-confidence metadata matches do not produce accidental recommendations'
 
 test('generic recommendation wording does not hijack non-skill intent', async () => {
   const m = loadManifest();
-  const ranked = await rank(m, 'recommend a pricing strategy for my SaaS');
-  assert.equal(ranked[0].id, 'pricing');
+  // rsc-sw retired `pricing` (D5); the same "recommend a <thing> strategy" shape runs on a kept skill.
+  const ranked = await rank(m, 'recommend a deployment strategy for my SaaS');
+  assert.equal(ranked[0].id, 'deployment');
 });
 
 test('ranks project bootstrap intent for starting a web project', async () => {

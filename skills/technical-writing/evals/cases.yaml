@@ -25,19 +25,24 @@ should_trigger:
 # Prompts that must NOT load technical-writing — each routes to a real sibling.
 should_not_trigger:
   - prompt: "Write a 1500-word SEO blog post about vector databases with FAQ schema."
-    route_to: article-writing
+    # rsc-sw D5: article-writing retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Search-intent prose plus on-page schema, not a product/codebase doc."
   - prompt: "Build our content calendar and topic pillars for Q3."
-    route_to: content-engine
+    # rsc-sw D5: content-engine retired; nothing in the catalog owns this
+    route_to: "none"
     why: "The system and calendar across many pieces, not one document."
   - prompt: "Translate our existing English docs into Spanish."
-    route_to: translation-l10n
+    # rsc-sw D5: translation-l10n retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Localization of already-written docs, not authoring the source doc."
   - prompt: "Design a 6-week course curriculum on Kubernetes with lessons and slides."
-    route_to: course-storytelling
+    # rsc-sw D5: course-storytelling retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Syllabus and pedagogy over time, not one runnable doc."
   - prompt: "Define our brand tone of voice and a reusable style spec."
-    route_to: brand-voice
+    # rsc-sw D5: brand-voice retired; nothing in the catalog owns this
+    route_to: "none"
     why: "The voice rules a doc is written in, not the doc itself."
 
 # Capability: can the skill actually restructure a mixed page and clean the prose?

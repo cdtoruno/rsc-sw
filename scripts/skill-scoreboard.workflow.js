@@ -19,7 +19,7 @@ function parseIds(a) {
   return []
 }
 const ids = parseIds(args)
-if (ids.length === 0) throw new Error('skill-scoreboard: pass an array of skill ids as args, e.g. ["debug","grants"]')
+if (ids.length === 0) throw new Error('skill-scoreboard: pass an array of skill ids as args, e.g. ["debug","fastapi"]')
 
 const EVAL = { scriptPath: 'scripts/skill-behavior-eval.workflow.js' }
 

@@ -2,7 +2,7 @@
 name: reporting
 description: "Use when a recurring report must ship itself on a cadence — weekly digest, monthly exec pack, board pack — via a fetch→narrate→render→deliver pipeline with a schedule and a freshness gate. NOT a live view people slice (that is `dashboard`), NOT picking which KPIs to track (that is `kpi-framework`), NOT a one-off investigation (that is `analytics`)."
 tags: [reporting, automated-reports, recurring, stakeholder-reporting, scheduled-delivery, data-analytics]
-recommends: [dashboard, kpi-framework, analytics, automation-flows, email-connector, spreadsheet-ops, google-workspace, notion-connector, github-actions]
+recommends: [dashboard, kpi-framework, analytics, github-actions]
 origin: risco
 ---
 
@@ -57,8 +57,8 @@ When both are wanted, build the report and let it link to the dashboard as a "go
 | --- | --- | --- |
 | **Email-body HTML** | Short digest, ≤1 screen, read on a phone | Inline the key numbers; no attachment to open |
 | **PDF** | Exec / client / board, fixed layout that must look identical for everyone | The default for anything formal; pinned render stack below |
-| **Spreadsheet** | Analysts who will re-filter and pivot the data themselves | Hand off the data, not a picture → [`spreadsheet-ops`](../spreadsheet-ops/SKILL.md) |
-| **Notion / living doc** | Internal team, the doc evolves and gets commented | Page over file → [`notion-connector`](../notion-connector/SKILL.md) |
+| **Spreadsheet** | Analysts who will re-filter and pivot the data themselves | Hand off the data, not a picture |
+| **Notion / living doc** | Internal team, the doc evolves and gets commented | Page over file |
 
 A board pack is a PDF; an analyst hand-off is a spreadsheet. Picking PDF for analysts who wanted to
 pivot is the most common format miss.
@@ -133,12 +133,11 @@ weeks. Treat the schedule as managed infrastructure.
 | --- | --- |
 | You already run a server / cron host | **cron** (`0 8 * * 1` = Mondays 08:00) |
 | No server, want zero infra | **GitHub Actions** `on: schedule: - cron:` — the recommended cloud option |
-| Multi-app event wiring beyond a timer | route the plumbing to [`automation-flows`](../automation-flows/SKILL.md) |
+| Multi-app event wiring beyond a timer | out of scope here: wire it with [`webhooks`](../webhooks/SKILL.md) |
 
 This skill owns the report-shaped concern (contract, narrative, artifact) and *uses* a scheduler — it
-does not teach scheduling in general. The actual transport (SMTP/Gmail send) belongs to
-[`email-connector`](../email-connector/SKILL.md); for a Drive/Workspace destination see
-[`google-workspace`](../google-workspace/SKILL.md). The GH Actions `schedule:` YAML is in
+does not teach scheduling in general. The actual transport (SMTP/Gmail send, a Drive/Workspace
+destination) is a connector of its own ([`api-connector-builder`](../api-connector-builder/SKILL.md)). The GH Actions `schedule:` YAML is in
 [`references/pipeline.md`](references/pipeline.md).
 
 **Reliability checklist — every recurring report:**

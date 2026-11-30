@@ -2,7 +2,7 @@
 name: knowledge-ops
 description: "Use when an already-running 02-DOCS/ wiki needs gardening judgment — what is worth capturing (default: nothing), where a loose note belongs, whether to split a bloated article or merge near-duplicates, how to link orphans back in, and what retires to _archive (never delete). NOT building or sweeping the wiki engine itself (that is `harness`)."
 tags: [knowledge-ops, wiki, 02-docs, knowledge-base, curation, cross-linking, pruning, knowledge-meta]
-recommends: [harness, decision-records, meeting-notes, sop-builder, research-ops, codebase-onboarding]
+recommends: [harness, decision-records, codebase-onboarding]
 origin: risco
 ---
 
@@ -114,8 +114,5 @@ Route elsewhere when the request is not gardening an existing wiki:
 | Request | Route to |
 |---------|----------|
 | Build/bootstrap the wiki, run an inbox sweep, scaffold `01-TOOLS`, generate root `CLAUDE.md` | `harness` (`../harness/SKILL.md`) — it owns the engine |
-| Turn a meeting transcript into a recap with action items + owners | `meeting-notes` (`../meeting-notes/SKILL.md`) |
 | Author a decision record (ADR) with alternatives, status, review cadence | `decision-records` (`../decision-records/SKILL.md`) — you may *file* one; that skill *authors* the discipline |
-| Document a repeatable procedure step by step | `sop-builder` (`../sop-builder/SKILL.md`) |
 | First-pass walkthrough of an unfamiliar codebase | `codebase-onboarding` (`../codebase-onboarding/SKILL.md`) |
-| Run a literature / source-gathering research project | `research-ops` (`../research-ops/SKILL.md`) |

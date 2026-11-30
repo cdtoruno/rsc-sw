@@ -11,7 +11,7 @@ module). Sometimes it is to **migrate** to something that connects out of the bo
 - **Consider migrating**: with the sum below.
 - **Consider building**: only under the conditions below.
 
-Whether a process deserves automating at all is `automation-strategy`'s question, not this one.
+Whether a process deserves automating at all is a business question outside the rsc-sw catalog, not this one.
 
 ## Signals that the program holds you back (the more, the stronger the case to migrate)
 

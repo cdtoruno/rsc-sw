@@ -22,7 +22,8 @@ should_not_trigger:
     route_to: nextjs
     why: "Generic web app — the explicit NOT boundary in the description."
   - prompt: "Write the privacy policy text for my app's data collection."
-    route_to: gdpr-privacy
+    # rsc-sw D5: gdpr-privacy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Legal copy; this skill only says where the privacy URL plugs into the store listing."
   - prompt: "Build a cross-platform desktop app in Rust with a web frontend."
     route_to: tauri

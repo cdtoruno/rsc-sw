@@ -18,11 +18,9 @@ const EXPECTED_NEW = [
   'go-build-resolver', 'go-reviewer',
   'java-build-resolver', 'java-reviewer',
   'kotlin-build-resolver', 'kotlin-reviewer',
-  'mle-reviewer',
   'php-reviewer',
   'postgres-reviewer',
   'python-reviewer',
-  'pytorch-build-resolver',
   'rag-reviewer',
   'react-build-resolver', 'react-reviewer',
   'rust-build-resolver', 'rust-reviewer',
@@ -32,7 +30,8 @@ const EXPECTED_NEW = [
   'vue-reviewer',
 ].sort();
 
-test('stack catalog exposes exactly the 29 approved new agents', () => {
+// rsc-sw D5 retired `machine-learning`, so mle-reviewer and pytorch-build-resolver went with it.
+test('stack catalog exposes exactly the 27 approved new agents', () => {
   assert.equal(typeof agents.stackAgentNames, 'function');
   assert.deepEqual(agents.stackAgentNames().sort(), EXPECTED_NEW);
 });
@@ -112,7 +111,6 @@ test('the specialized bodies carry their discriminating stack attacks', () => {
     'go-reviewer': [/goroutine lifetime/i, /errors\.Is/i, /interface nil/i],
     'cpp-reviewer': [/RAII/i, /moved-from/i, /exception guarantees/i],
     'python-reviewer': [/TaskGroup/i, /descriptor/i, /generator finalization/i],
-    'mle-reviewer': [/temporal\/entity leakage/i, /fail open/i, /rollback without retraining/i],
     'spec-miner': [/extracted-draft/i, /40 files or 20,000 lines/i, /approved spec/i],
   };
   for (const [name, patterns] of Object.entries(cases)) {

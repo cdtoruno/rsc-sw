@@ -1,8 +1,8 @@
 ---
 name: forecasting
-description: "Use when projecting history forward — sales, demand, units, revenue, signups, traffic — into a defensible number with an error band: method by data shape, rolling-origin backtest, MASE vs the naive baseline. NOT an assumption-driven P&L or runway model (that is `financial-model`), NOT sizing reorder points or safety stock (that is `inventory`)."
+description: "Use when projecting history forward — sales, demand, units, revenue, signups, traffic — into a defensible number with an error band: method by data shape, rolling-origin backtest, MASE vs the naive baseline. NOT an assumption-driven P&L or runway model (outside the rsc-sw catalog), NOT sizing reorder points or safety stock (outside the rsc-sw catalog)."
 tags: [forecasting, demand-planning, time-series, sales-forecast, statsforecast]
-recommends: [inventory, financial-model, unit-economics, data-cleaning, analyze, duckdb]
+recommends: [data-cleaning, analyze, duckdb]
 origin: risco
 ---
 
@@ -31,7 +31,7 @@ Run these in order. Skipping step 3 is the most common failure.
 3. **Build the naive + seasonal-naive baseline.** This is the bar. Naive = repeat last value. Seasonal-naive = repeat the value from one season ago (e.g. last December for this December). Compute its backtest error now — every fancier method must beat it or lose.
 4. **Pick the method by data shape** (table below). Do not reach for ARIMA on instinct.
 5. **Backtest with rolling-origin cross-validation.** Never a single holdout. Compute WAPE + bias + MASE vs the naive baseline across multiple cutoffs.
-6. **Report.** Point + interval, the one-line method rationale, the accuracy readout. Then hand off downstream (`inventory`, `financial-model`).
+6. **Report.** Point + interval, the one-line method rationale, the accuracy readout. Then hand off downstream (stock or financial planning, outside the rsc-sw catalog).
 
 ## Method selection
 
@@ -132,8 +132,8 @@ out.to_csv("forecast.csv", index=False)
 
 ## Handoffs
 
-- **`../inventory/SKILL.md`** — feed it the demand number; it sizes reorder points and safety stock. Forecasting produces the demand; it does not size the stock.
-- **`../financial-model/SKILL.md`** — when the projection is driven by *assumptions and drivers* (pricing, hiring), not history, that is a model, not a forecast.
-- **`../unit-economics/SKILL.md`** — contribution margin, CAC/LTV, payback. No time series, route there.
+- Stock sizing (reorder points, safety stock), assumption-driven financial models and unit economics
+  (CAC/LTV, payback) are outside the rsc-sw catalog. Forecasting produces the demand number from
+  history; it does not size the stock or model drivers.
 - **`../data-cleaning/SKILL.md`** — dirty input (dupes, missing rows, mixed units) goes here *before* you model.
 - **`../analyze/SKILL.md`** — when the question is "why" or a backward-looking metric/aggregation rather than forward extrapolation.

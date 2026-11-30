@@ -2,7 +2,7 @@
 name: webhooks
 description: "Use when building the receiving end of a webhook — a provider-agnostic endpoint that proves pushed events are authentic and never processes one twice: raw-body HMAC, ~5-min replay window, idempotency on the event id, fast-ack-then-queue. NOT the Stripe-Signature scheme (that is stripe), NOT outbound clients you call (that is api-connector-builder)."
 tags: [webhooks, inbound-webhooks, hmac-verification, idempotency, signature-verification, queue, connectors]
-recommends: [stripe, email-connector, api-connector-builder, automation-flows, redis, security-audit]
+recommends: [api-connector-builder, redis, security-audit]
 profiles: []
 origin: risco
 ---
@@ -17,12 +17,12 @@ This skill is provider-agnostic — it teaches the mechanics every webhook sourc
 shares, not any one vendor's event catalog — and it ends at "enqueued." What
 happens to the event afterward is a different job:
 
-- The Stripe-specific scheme (`Stripe-Signature`, `t=,v1=`, `stripe listen`,
-  the event model) → `../stripe/SKILL.md`.
-- Email bounce/complaint webhooks where the point is suppression state →
-  `../email-connector/SKILL.md`.
+- The Stripe event model and billing flows beyond verifying the signature →
+  outside the rsc-sw catalog (the `Stripe-Signature` check itself is in
+  `references/signature-schemes.md`).
+- Email bounce/complaint suppression state → `email-deliverability`.
 - The *outbound* client that calls someone else's API → `api-connector-builder`.
-- Multi-step orchestration after the event lands → `automation-flows`.
+- Multi-step orchestration after the event lands → outside the rsc-sw catalog.
 - Broker/queue tuning (BullMQ concurrency, DLQ ops) → `redis`.
 - Constant-time compare, secret handling, supply-chain hygiene →
   `../security-audit/SKILL.md`.

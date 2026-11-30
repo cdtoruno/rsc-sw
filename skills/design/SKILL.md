@@ -2,7 +2,7 @@
 name: design
 description: "Use when designing, redesigning, restyling or reviewing a web page or app screen (landing, product site, portfolio, dashboard, docs) or when a UI looks generic or AI-made. Deals a researched direction, takes the idea from the subject, uses real pictures, proves it in a browser. NOT the words (landing-copy), NOT flows or usability (ux)."
 tags: [design, ui, ux, landing, dashboard, frontend, taste]
-recommends: [landing-copy, ux, accessibility, brand-identity, nextjs]
+recommends: [ux, accessibility, nextjs]
 profiles: [minimal, core, full]
 origin: risco
 ---
@@ -90,13 +90,13 @@ launch. Do not claim a check you did not run.
 
 ## Hand-offs
 
-- The words on a conversion page → `../landing-copy/SKILL.md`.
+- The words on a conversion page → outside the rsc-sw catalog.
 - Flows, screen states, navigation, forms and usability → `../ux/SKILL.md`.
 - Component code and where state lives → `../react/SKILL.md`.
 - WCAG conformance work → `../accessibility/SKILL.md`.
-- A full brand system (logo, print colours, usage rules) → `../brand-identity/SKILL.md`.
+- A full brand system (logo, print colours, usage rules) → outside the rsc-sw catalog.
 - The App Router build → `../nextjs/SKILL.md`.
-- A hero that is a pre-rendered camera flight in video, scrubbed by scroll → `../scroll-film/SKILL.md`.
+- A hero that is a pre-rendered camera flight in video, scrubbed by scroll → outside the rsc-sw catalog.
 
 ## Files
 

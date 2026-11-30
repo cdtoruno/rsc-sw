@@ -36,128 +36,11 @@
   ]
  },
  {
-  "t": "Run a business",
-  "ids": [
-   "finance-ops",
-   "invoicing",
-   "bookkeeping",
-   "pricing",
-   "sales-pipeline",
-   "lead-gen",
-   "cold-outreach",
-   "proposals",
-   "contracts",
-   "customer-support",
-   "client-onboarding",
-   "retention",
-   "hiring",
-   "people-ops",
-   "inventory",
-   "logistics-ops",
-   "procurement",
-   "meeting-notes",
-   "sop-builder",
-   "project-ops"
-  ]
- },
- {
-  "t": "Raise & model money",
-  "ids": [
-   "pitch-deck",
-   "investor-materials",
-   "financial-model",
-   "fundraising",
-   "unit-economics",
-   "grants"
-  ]
- },
- {
-  "t": "Legal, privacy & compliance",
-  "ids": [
-   "gdpr-privacy",
-   "terms-conditions",
-   "compliance",
-   "data-policy",
-   "ip-trademark"
-  ]
- },
- {
-  "t": "Market & brand",
-  "ids": [
-   "marketing",
-   "seo-geo",
-   "content-engine",
-   "social-publisher",
-   "brand-voice",
-   "brand-identity",
-   "newsletter",
-   "landing-copy",
-   "ads",
-   "article-writing",
-   "case-studies",
-   "video-shorts",
-   "podcast",
-   "market-research",
-   "competitor-watch",
-   "press-kit",
-   "community",
-   "webinar",
-   "review-management"
-  ]
- },
- {
-  "t": "Grow a channel (YouTube / TikTok / Reels / LinkedIn / Medium)",
-  "ids": [
-   "youtube-api",
-   "youtube-strategy",
-   "youtube-ideation",
-   "youtube-thumbnails",
-   "youtube-packaging",
-   "remotion-video",
-   "tiktok-api",
-   "instagram-api",
-   "shortform-strategy",
-   "shortform-ideation",
-   "shortform-packaging",
-   "shortform-editing",
-   "viral-score",
-   "linkedin-api",
-   "linkedin-strategy",
-   "linkedin-content",
-   "linkedin-carousels",
-   "linkedin-outreach",
-   "medium-writing",
-   "medium-publishing",
-   "medium-strategy"
-  ]
- },
- {
   "t": "Connect & automate",
   "ids": [
    "connect-tool",
-   "stripe",
-   "email-connector",
-   "google-workspace",
-   "notion-connector",
-   "whatsapp-telegram",
-   "automation-flows",
    "api-connector-builder",
-   "webhooks",
-   "data-scraper",
-   "spreadsheet-ops",
-   "calendar-scheduling",
-   "document-processing",
-   "e-signature"
-  ]
- },
- {
-  "t": "Automation platforms",
-  "ids": [
-   "automation-strategy",
-   "n8n",
-   "make",
-   "zapier",
-   "power-automate"
+   "webhooks"
   ]
  },
  {
@@ -200,19 +83,6 @@
    "ollama",
    "together-fireworks",
    "fal"
-  ]
- },
- {
-  "t": "AI · train it",
-  "ids": [
-   "machine-learning",
-   "deep-learning",
-   "nlp",
-   "finetuning",
-   "training-data",
-   "unsloth",
-   "open-weights",
-   "vllm"
   ]
  },
  {
@@ -264,22 +134,6 @@
    "no-code-app",
    "chrome-extension",
    "api-design"
-  ]
- },
- {
-  "t": "Game development",
-  "ids": [
-   "godot",
-   "unity",
-   "unreal",
-   "game-design",
-   "game-storytelling",
-   "level-design",
-   "gamedev-shaders",
-   "gamedev-multiplayer",
-   "gamedev-physics",
-   "gamedev-pathing",
-   "gamedev-shipping"
   ]
  },
  {
@@ -350,21 +204,11 @@
   ]
  },
  {
-  "t": "Motion & interface craft",
-  "ids": [
-   "variant-explorer"
-  ]
- },
- {
   "t": "Design & content craft",
   "ids": [
    "design",
    "ux",
-   "presentations",
-   "course-storytelling",
-   "course-builder",
-   "technical-writing",
-   "translation-l10n"
+   "technical-writing"
   ]
  },
  {
@@ -372,13 +216,9 @@
   "ids": [
    "knowledge-ops",
    "codebase-onboarding",
-   "research-ops",
    "decision-records",
-   "continuous-learning",
    "skill-scout",
-   "context-budget",
-   "roast-me",
-   "fable-operator"
+   "context-budget"
   ]
  }
 ]

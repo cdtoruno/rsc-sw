@@ -49,7 +49,7 @@ detect anything.
 | Coolify | `COOLIFY_*` names, Coolify deploy webhook in CI, compose files with Coolify labels, docs mentioning the Coolify panel | `coolify`, plus the VPS provider's skill |
 | Docker host (any VPS running containers) | `docker-compose*.yml` / `compose.yaml` used for production, `Dockerfile` plus a deploy script over SSH, `DOCKER_HOST` | `docker`, plus the VPS provider's skill |
 | DNS and domains | domains in config, `CNAME` file, `vercel.json`/`netlify.toml` domains, `README` links, CORS origins, email `From:` domains | `domains-dns` |
-| Stripe | `stripe` deps, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `/webhook` routes calling `constructEvent` | `stripe` |
+| Stripe | `stripe` deps, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `/webhook` routes calling `constructEvent` | `webhooks` |
 | Backups | backup scripts, `pgbackrest`/`wal-g`/`restic`/`borg` config, provider backup flags in IaC | `backups` (cross-cutting, see below) |
 | Monitoring | Uptime Kuma, UptimeRobot, Sentry, Better Stack config or env names | `monitoring` (cross-cutting, see below) |
 

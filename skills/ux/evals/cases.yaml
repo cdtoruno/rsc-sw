@@ -21,7 +21,8 @@ should_not_trigger:
     route_to: "design"
     why: "Visual direction for a page; design runs its engine for that."
   - prompt: "Write the headline and the call to action for the pricing page."
-    route_to: "landing-copy"
+    # rsc-sw D5: landing-copy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "The words on a conversion page."
   - prompt: "My useEffect fires twice in development. Why?"
     route_to: "react"

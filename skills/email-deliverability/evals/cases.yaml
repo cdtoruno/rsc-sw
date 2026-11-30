@@ -18,19 +18,24 @@ should_trigger:
 
 should_not_trigger:
   - prompt: "Wire up Resend in our Node app with a sendEmail() seam and idempotent retries for password-reset mail."
-    route_to: "email-connector"
+    # rsc-sw D5: email-connector retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Putting mail on the wire through a provider SDK — the send path, not the reputation behind it. email-connector owns the transport and suppression list."
   - prompt: "Write me three subject-line variants and an A/B plan to lift open rates on our weekly digest."
-    route_to: "newsletter"
+    # rsc-sw D5: newsletter retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Copy and engagement optimization, not authentication or reputation DNS. newsletter owns subject/open/click."
   - prompt: "Build a 6-step cold outreach sequence with personalized first lines for this lead list."
-    route_to: "cold-outreach"
+    # rsc-sw D5: cold-outreach retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Prospecting sequence design. Deliverability constrains it but the deliverable here is the sequence, which is cold-outreach."
   - prompt: "Do we have lawful basis under GDPR to email this list, and how long can we retain the addresses?"
-    route_to: "gdpr-privacy"
+    # rsc-sw D5: gdpr-privacy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Consent and retention law, not unsubscribe mechanics or DNS. The legal basis behind the list is gdpr-privacy."
   - prompt: "Define our company-wide policy for how long we keep customer contact data and who can access it."
-    route_to: "data-policy"
+    # rsc-sw D5: data-policy retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Data governance / retention policy as the deliverable, not inbox placement. data-policy, not deliverability."
 
 capability:

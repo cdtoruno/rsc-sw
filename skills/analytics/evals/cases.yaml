@@ -29,7 +29,8 @@ should_not_trigger:
     route_to: ab-testing
     why: Experiment design and significance math; this skill only owns the event the experiment reads.
   - prompt: "Write our cookie policy and the GDPR data-processing notice."
-    route_to: gdpr-privacy
+    # rsc-sw D5: gdpr-privacy retired; nothing in the catalog owns this
+    route_to: "none"
     why: Legal text and policy drafting, not the consent signal wiring.
   - prompt: "Set up Sentry / OpenTelemetry tracing for our API errors."
     route_to: observability

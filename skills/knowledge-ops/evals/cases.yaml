@@ -19,13 +19,15 @@ should_not_trigger:
     route_to: harness
     why: "Bootstrapping the engine and running the sweep is the machinery, owned by harness — not gardening an existing wiki."
   - prompt: "Turn this meeting transcript into a recap with action items and owners."
-    route_to: meeting-notes
+    # rsc-sw D5: meeting-notes retired; nothing in the catalog owns this
+    route_to: "none"
     why: "One-shot extraction from a transcript, not wiki curation."
   - prompt: "Write a decision record for why we chose Postgres over Mongo, with alternatives and status."
     route_to: decision-records
     why: "ADR authoring discipline. knowledge-ops may file an ADR but does not author it."
   - prompt: "Document our newsletter publishing process step by step so anyone can run it."
-    route_to: sop-builder
+    # rsc-sw D5: sop-builder retired; nothing in the catalog owns this
+    route_to: "none"
     why: "Procedure authoring, not gardening a knowledge wiki."
   - prompt: "Walk me through this unfamiliar codebase so I understand how it's structured."
     route_to: codebase-onboarding

@@ -48,7 +48,9 @@ function project({ declared = [], extraDirs = [] } = {}) {
 // The manifest is where the team's decision lives. Ignoring it is how a tool deletes someone's work
 // while reporting success.
 
-const ADDED = ['seo-geo', 'astro', 'landing-copy', 'brand-identity', 'press-kit', 'article-writing'];
+// Upstream's field report named seo-geo, astro, landing-copy, brand-identity, press-kit and
+// article-writing; rsc-sw retired five of them (D5), so the same check runs on six it still ships.
+const ADDED = ['astro', 'svelte', 'htmx', 'redis', 'vercel', 'docker'];
 
 test('an update keeps the skills the user added with `rsc add`', () => {
   const root = project({ declared: ['orient', 'suggest', ...ADDED] });
@@ -76,7 +78,7 @@ test('a project with no manifest is unaffected — a first install still decides
   const plan = buildOnboardingPlan({ ...RECORD }, scanProject(root));
   const skills = plannedSkills(plan);
   assert.ok(skills.length > 0, 'the profile still drives a fresh install');
-  assert.ok(!skills.includes('seo-geo'), 'and nothing is carried in from a manifest that is not there');
+  assert.ok(!skills.includes('astro'), 'and nothing is carried in from a manifest that is not there');
 });
 
 // ── 2. A folder the OS will not let us read kills the whole install ──────────────────────────────

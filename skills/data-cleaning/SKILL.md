@@ -2,7 +2,7 @@
 name: data-cleaning
 description: "Use when a raw table is too dirty to trust — nulls, sentinels, duplicate rows, category sprawl, mixed types, bad dates — and you need a re-runnable clean() plus a schema gate that fails loud. NOT emitting .xlsx (that is spreadsheet-ops), NOT acquiring rows (that is data-scraper), NOT parsing PDF/HTML into rows (that is structured-extraction)."
 tags: [data-cleaning, data-quality, pandas, pandera, validation, deduplication, reproducibility, polars]
-recommends: [duckdb, spreadsheet-ops, structured-extraction, data-scraper, analytics, business-intelligence, forecasting, python]
+recommends: [duckdb, structured-extraction, analytics, business-intelligence, forecasting, python]
 profiles: []
 origin: risco
 ---
@@ -17,9 +17,8 @@ a seed. If you can't re-run it tomorrow and get the identical result, you haven'
 edited a snapshot.
 
 Cleaning **starts** once you hold tabular rows and **ends** at a validated table/DataFrame/Parquet. Before
-that boundary the job is acquisition ([`data-scraper`](../data-scraper/SKILL.md),
-[`structured-extraction`](../structured-extraction/SKILL.md)); after it, consumption
-([`spreadsheet-ops`](../spreadsheet-ops/SKILL.md), [`analytics`](../analytics/SKILL.md),
+that boundary the job is acquisition ([`structured-extraction`](../structured-extraction/SKILL.md)); after
+it, consumption ([`analytics`](../analytics/SKILL.md),
 [`business-intelligence`](../business-intelligence/SKILL.md),
 [`forecasting`](../forecasting/SKILL.md)). Multi-GB analytical SQL is an engine choice, not a cleaning one
 — [`duckdb`](../duckdb/SKILL.md).

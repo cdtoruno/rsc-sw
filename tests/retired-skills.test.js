@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { RETIRED_SKILLS, replaceRetired } from '../scripts/lib/retired-skills.js';
+import { RETIRED_SKILLS, replaceRetired, retiredNotice } from '../scripts/lib/retired-skills.js';
 import { identifyPlan } from '../scripts/lib/onboarding.js';
 import { verifyOnboarding } from '../scripts/lib/onboarding-apply.js';
 import { DEFAULT_SKILL_FLOOR } from '../scripts/lib/default-skill-floor.js';
@@ -24,14 +24,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'scripts', 'rsc.js');
 const run = (cwd, args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', input: '' });
 const RETIRED = ['bro', 'eli5', 'show-me', 'design-loop', 'design-dna', 'motion-craft', 'ui-engineering', 'sdd', 'secure-coding', 'security-scan'];
+// rsc-sw D5: cut from the software-only catalog with no successor.
+const DROPPED = Object.keys(RETIRED_SKILLS).filter((id) => RETIRED_SKILLS[id] === null);
 
 test('replaceRetired maps each retired id to its successor, dedupes, keeps the rest', () => {
-  assert.deepEqual(RETIRED_SKILLS, {
+  const withSuccessor = Object.fromEntries(Object.entries(RETIRED_SKILLS).filter(([, to]) => to !== null));
+  assert.deepEqual(withSuccessor, {
     eli5: 'orient', 'show-me': 'orient', bro: 'unslop',
     'design-loop': 'design', 'design-dna': 'design', 'motion-craft': 'design',
     'ui-engineering': 'ux', sdd: 'asdd',
     'secure-coding': 'security-audit', 'security-scan': 'security-audit',
   });
+  assert.deepEqual(Object.keys(RETIRED_SKILLS).sort(), [...RETIRED, ...DROPPED].sort(), 'every entry has a successor or is null');
   assert.deepEqual(replaceRetired(['secure-coding', 'security-scan', 'fastapi']), ['security-audit', 'fastapi']);
   assert.deepEqual(replaceRetired(['design-loop', 'design', 'motion-craft', 'design-dna']), ['design']);
   assert.ok(Object.isFrozen(RETIRED_SKILLS));
@@ -41,15 +45,30 @@ test('replaceRetired maps each retired id to its successor, dedupes, keeps the r
   assert.deepEqual(replaceRetired(undefined), []);
 });
 
+test('rsc-sw D5: the skills cut from the catalog are retired with no successor, dropped, and announced', () => {
+  assert.equal(DROPPED.length, 120);
+  for (const id of ['marketing', 'godot', 'n8n', 'stripe', 'machine-learning', 'presentations', 'roast-me', 'fable-operator']) {
+    assert.equal(RETIRED_SKILLS[id], null, id);
+  }
+  for (const successor of Object.values(RETIRED_SKILLS)) if (successor) assert.ok(!DROPPED.includes(successor), successor);
+  assert.deepEqual(replaceRetired(['marketing', 'fastapi', 'bro', 'godot', 'unslop', 'n8n']), ['fastapi', 'unslop']);
+  assert.deepEqual(replaceRetired(['marketing', 'godot']), []);
+  assert.match(retiredNotice('marketing'), /^marketing was retired from rsc-sw \(software projects only\) and has no successor/);
+  assert.match(retiredNotice('bro'), /^bro was retired and replaced by unslop/);
+  assert.equal(retiredNotice('fastapi'), null);
+});
+
 test('the default floor carries unslop, not bro', () => {
   assert.ok(DEFAULT_SKILL_FLOOR.includes('unslop'));
-  for (const id of RETIRED) assert.ok(!DEFAULT_SKILL_FLOOR.includes(id), `${id} is retired`);
+  for (const id of Object.keys(RETIRED_SKILLS)) assert.ok(!DEFAULT_SKILL_FLOOR.includes(id), `${id} is retired`);
 });
 
 test('the retired skills are gone from the catalog', () => {
-  for (const id of RETIRED) assert.ok(!existsSync(join(ROOT, 'skills', id)), `skills/${id} must be deleted`);
+  const all = Object.keys(RETIRED_SKILLS);
+  for (const id of all) assert.ok(!existsSync(join(ROOT, 'skills', id)), `skills/${id} must be deleted`);
   const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
-  for (const id of RETIRED) assert.ok(!manifest.skills.some((s) => s.id === id), `${id} must not be in manifest.json`);
+  for (const id of all) assert.ok(!manifest.skills.some((s) => s.id === id), `${id} must not be in manifest.json`);
+  for (const s of manifest.skills) for (const r of s.recommends || []) assert.ok(!all.includes(r), `${s.id} recommends retired ${r}`);
 });
 
 test('the committed clone bootstrap reads retired ids as their successors (it cannot import the map)', () => {
@@ -94,7 +113,8 @@ function digestPath(path) {
 // `.rsc/skills/` and linked from `.claude/skills/`, owned in the state file, declared in `.rsc.json`
 // and inside the accepted plan — whose id is recomputed, because a receipt is only a receipt if it
 // still matches what was accepted.
-function ageToOldShape(cwd, targets = ['claude']) {
+function ageToOldShape(cwd, targets = ['claude'], RETIRED_IDS = RETIRED) {
+  const RETIRED = RETIRED_IDS;
   const versions = JSON.parse(readFileSync(join(cwd, '.rsc', '.base-versions.json'), 'utf8'));
   for (const id of RETIRED) {
     const base = join(cwd, '.rsc', 'skills', id);
@@ -209,6 +229,46 @@ test('rsc add bro says it was retired, installs unslop, and exits 0', { timeout:
   const eli5 = run(cwd, ['add', 'eli5', '--target', 'claude']);
   assert.equal(eli5.status, 0, eli5.stderr);
   assert.match(eli5.stdout, /eli5 .*retired.*orient/i);
+});
+
+test('rsc-sw D5: rsc add on a skill retired with no successor says so, adds nothing for it, and is no unknown-skill error', { timeout: 300000 }, () => {
+  const cwd = built();
+  const paths = targetPaths('claude', undefined, cwd);
+  const only = run(cwd, ['add', 'marketing', '--target', 'claude']);
+  assert.doesNotMatch(only.stderr, /unknown skill/);
+  assert.match(only.stdout, /marketing was retired from rsc-sw \(software projects only\) and has no successor/);
+  assert.match(only.stdout, /Nothing to add/);
+  assert.equal(only.status, 1, 'nothing was added, and the exit code says so');
+  assert.ok(!existsSync(paths.skillDir('marketing')));
+  const mixed = run(cwd, ['add', 'godot', 'fastapi', '--target', 'claude']);
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.match(mixed.stdout, /godot was retired from rsc-sw/);
+  assert.ok(existsSync(join(paths.skillDir('fastapi'), 'SKILL.md')), 'the skill it still ships is added');
+  assert.ok(!existsSync(paths.skillDir('godot')));
+  assert.ok(!JSON.parse(readFileSync(join(cwd, '.rsc.json'), 'utf8')).skills.includes('godot'));
+});
+
+test('rsc-sw D5 upgrade: a harness that still has a retired skill is told once, pruned, and stays healthy', { timeout: 300000 }, () => {
+  const cwd = built();
+  ageToOldShape(cwd, ['claude'], ['marketing', 'godot']);
+  const paths = targetPaths('claude', undefined, cwd);
+  assert.ok(existsSync(join(paths.skillDir('marketing'), 'SKILL.md')), 'fixture: marketing on disk');
+  const before = JSON.parse(readFileSync(join(cwd, '.rsc.json'), 'utf8'));
+  const sync = run(cwd, ['sync', '--target', 'claude']);
+  assert.equal(sync.status, 0, sync.stderr);
+  assert.doesNotMatch(sync.stderr, /unknown/);
+  for (const id of ['marketing', 'godot']) {
+    assert.match(sync.stdout, new RegExp(`${id} was retired from rsc-sw`));
+    assert.ok(!existsSync(paths.skillDir(id)), `${id} link removed`);
+    assert.ok(!existsSync(join(cwd, '.rsc', 'skills', id)), `${id} base removed`);
+  }
+  const after = JSON.parse(readFileSync(join(cwd, '.rsc.json'), 'utf8'));
+  assert.ok(!after.skills.includes('marketing') && !after.skills.includes('godot'), 'gone from the living list');
+  assert.deepEqual(after.onboarding, before.onboarding, 'the receipt is never rewritten');
+  assert.deepEqual(verifyOnboarding(cwd, after.onboarding.plan, after.onboarding.acceptedPlanId).filter((d) => !SYNC_NOISE.test(d)), []);
+  const doctor = run(cwd, ['doctor', '--target', 'claude', '--json']);
+  assert.equal(JSON.parse(doctor.stdout).healthy, true);
+  assert.doesNotMatch(run(cwd, ['sync', '--target', 'claude']).stdout, /retired from rsc-sw/, 'said once, not on every sync');
 });
 
 // ── review findings on the retirement ──────────────────────────────────────────────────────────
