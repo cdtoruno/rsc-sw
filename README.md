@@ -15,7 +15,7 @@
 Keep your project knowledge, skills and working rules together across the assistants you already use.
 Start with your goal. Review what rsc proposes to install. Accept the plan before it changes your project.
 
-**MIT licensed · project-local setup · 19 assistant targets**
+**MIT licensed · project-local setup · 4 assistant targets**
 
 Point your agent at the README of your rsc-sw checkout and paste the request in the chat:
 
@@ -31,6 +31,58 @@ rsc-sw onboard
 ```
 
 </div>
+
+---
+
+## What this fork changes
+
+rsc-sw is a private fork of upstream `ericrisco/rsc-harness` v4.2.1, kept at
+`github.com/cdtoruno/rsc-sw` and [installed from git](#install-in-one-minute): the package is
+`@cdtoruno/rsc-sw`, the command is `rsc-sw`. Against upstream:
+
+| Area | rsc-sw |
+| --- | --- |
+| Updates | No auto-update and no calls to upstream's npm package. You `git pull` the checkout and run `rsc-sw sync`. |
+| Assistants | Four only: `claude`, `codex`, `antigravity`, `gemini`. Antigravity (`agy`) reads skills from `.agents/skills/` and its always-on block from `GEMINI.md`. |
+| Projects | Software projects only (`--project-kind software`): 156 skills, business workflows removed. |
+| Git permissions | `gitPermissions` off by default; `rsc-sw git-permissions on` opts in. |
+| Attribution | The assistant's `Co-Authored-By` trailer is kept by default; `--ai-attribution off` drops it. |
+| Emoji | `--emoji` and `--gitmoji` are optional and off by default. |
+| Fixes | Entry points work under paths with spaces, and the GNOME screen reader `orca` is no longer taken for the Orca worktree manager. |
+| Roles | An optional three-role layer, below. |
+
+The changes, phase by phase, are in [CHANGELOG-FORK.md](CHANGELOG-FORK.md). Credit for everything
+else goes to upstream [ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness); its MIT
+[LICENSE](LICENSE) is unchanged.
+
+### Three roles: Gemini orchestrates, Claude executes, Codex reviews
+
+Opt in during onboarding (off by default):
+
+```bash
+rsc-sw onboard --roles gemini:orquesta,claude:ejecuta,codex:revisa
+```
+
+Gemini (`agy`) orchestrates and writes no product code; Claude is the only writer; Codex reviews in
+a read-only sandbox. Accepting the plan installs the `orquestar`, `ejecutar` and `revisar` skills and
+copies the contracts and the review schema to `.rsc/roles/`. The hard gates (three rounds at most,
+an approved plan whose SHA-256 still matches before high-risk work, one writer at a time, a
+deterministic precheck, a verdict computed by the script) run as code in `rsc-sw roles`:
+
+```bash
+rsc-sw roles nueva <id>             # create the task (risk from rsc-sw risk)
+rsc-sw roles plan <id>              # read-only plan, required for high risk
+rsc-sw roles ejecutar <id> --ronda N
+rsc-sw roles precheck <id> --ronda N
+rsc-sw roles revisar <id> --ronda N # APTO, NO_APTO or INCONCLUSO, sealed
+rsc-sw roles estado <id>
+rsc-sw roles verificar-sello <id>   # 0 only with an intact APTO seal for the current HEAD
+```
+
+`rsc-sw doctor` adds a `roles` section: the `agy`, `claude` and `codex` CLIs, local sessions, the
+contracts and the three skills. In v1 the layer is installed per project and never touches
+`~/.gemini`, `~/.claude` or `~/.codex`. A Verificador and a Coach are planned after v1 as new
+contracts and subcommands, without changing the current ones. Full guide: [roles/README.md](roles/README.md).
 
 ---
 
