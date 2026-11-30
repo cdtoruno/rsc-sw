@@ -6,5 +6,5 @@ and confirm the trigger ones select `git-workflow` while the negatives route to 
 (`ship`, `worktrees`, `deployment`, `review`). For the `capability` entry, give the scenario to the
 skill and judge the produced commit plan, semver bump, and `gh release create` command against the
 `must_include` rubric — the bump is MAJOR, the breaking change uses an uppercase `BREAKING CHANGE:`
-footer, the push uses `--force-with-lease`, and there is no AI-attribution trailer. No code is
+footer, the push uses `--force-with-lease`, the author is the configured git user, and no AI trailer is hand-written. No code is
 executed and the skill emits no artifact, so this is a judgment pass, not a build.

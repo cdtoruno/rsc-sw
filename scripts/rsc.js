@@ -25,7 +25,7 @@ import { readManifest, writeManifest } from './lib/manifest-file.js';
 import { versionReport } from './lib/versions.js';
 import { templateAssets, targetName } from './lib/tools-skeleton.js';
 import {
-  normalizeOnboarding, missingOnboardingFields, scanProject,
+  normalizeOnboarding, missingOnboardingFields, scanProject, inheritedDecisions,
   buildOnboardingPlan, decodeGoal, encodeGoal, identifyPlan, recommendDeferredComponents,
 } from './lib/onboarding.js';
 import { applyAcceptedOnboarding, verifyOnboarding, ensureHarnessSkeleton, harnessReadiness } from './lib/onboarding-apply.js';
@@ -78,7 +78,7 @@ const PURGE_HELP = [
 // `--accompaniment` stays listed although the dial is retired: old scripts and agents still pass it,
 // and its value must keep being skipped rather than read as a command or a skill id.
 const GLOBAL_VALUE_FLAGS = new Set([
-  '--topic', '--target', '--technical-level', '--accompaniment', '--project-kind', '--goal', '--goal-base64', '--software-scope', '--workflow', '--emoji', '--accept-plan',
+  '--topic', '--target', '--technical-level', '--accompaniment', '--project-kind', '--goal', '--goal-base64', '--software-scope', '--workflow', '--emoji', '--ai-attribution', '--accept-plan',
 ]);
 const COMMANDS = new Set(['ingest', 'copy', 'onboard', 'reassess', 'add', 'install', 'consult', 'catalog', 'audit', 'list', 'doctor', 'memory', 'knowledge-sync', 'git-permissions', 'agent-model', 'agents', 'emoji', 'main', 'isolation', 'sync', 'backups', 'restore', 'upgrade', 'registry', 'worktrees', 'capabilities', 'review', 'risk', 'spec', 'sello', 'repair', 'uninstall', 'purge']);
 // Sync preserves project decisions. Only these explicit transitions clear an opt-out;
@@ -131,6 +131,8 @@ function onboardingInput(targets) {
     workflow: value('workflow'),
     // Not given → what the project already decided, so re-onboarding never undoes `rsc emoji off`.
     emoji: value('emoji') ?? (emojiOff(process.cwd()) ? 'off' : undefined),
+    // Same rule for the co-author trailer: flag → this project's decision → the fork's default (on).
+    aiAttribution: value('ai-attribution') ?? inheritedDecisions(process.cwd()).aiAttribution,
     targets,
   };
 }
@@ -140,7 +142,7 @@ function onboardingRequired(raw, action = 'onboard') {
     code: 'RSC_ONBOARDING_REQUIRED',
     schemaVersion: 1,
     missing: missingOnboardingFields(raw),
-    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --project-kind <software|operations|research|content|mixed> --goal "<what you want>" --target <assistant> (software or mixed also: --software-scope <small|growing|complex> --workflow <main|branches>; any project: --emoji <on|off>, default on)`,
+    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --project-kind <software|operations|research|content|mixed> --goal "<what you want>" --target <assistant> (software or mixed also: --software-scope <small|growing|complex> --workflow <main|branches>; any project: --emoji <on|off>, default on; --ai-attribution <on|off>, default on)`,
     // Each value is the person's own answer, asked as a question. Never infer one from the code or
     // from a nearby answer: a field test mapped «mixto» to technical and «growing» to small.
     ask: {
@@ -150,6 +152,7 @@ function onboardingRequired(raw, action = 'onboard') {
       'software-scope': 'How much software work is expected? (small | growing | complex)',
       workflow: 'Code changes: straight on main, or on branches closed with a pull request? (main | branches — recommended: branches only for complex, long-lived code)',
       emoji: 'Emoji in replies, commits and rsc messages? (on | off — default on)',
+      'ai-attribution': 'Keep the Co-Authored-By trailer the assistant adds to commits? The author is always you. (on | off — default on)',
       target: 'Which assistants? (claude, codex, gemini, cursor, opencode, …)',
     },
   };
@@ -197,6 +200,8 @@ function renderPlan(plan, planId) {
   say(`Workflow: ${plan.record.workflow === 'branches' ? 'branches + pull request (the default branch is closed for the agent; it asks before each code change where it goes)' : 'straight on the default branch (no branch questions)'}`);
   say(`Emoji: ${plan.record.emoji === 'off' ? 'off (no emoji in replies, commits or rsc messages; rsc writes .rsc/.no-emoji)' : 'on (as before)'}`);
   say('AGENT: ask the person «¿Quieres emoji en las respuestas, los commits y los mensajes de rsc? (sí | no; por defecto sí)». If their answer differs from the line above, generate the plan again with --emoji <on|off>.');
+  say(`Co-author trailer: ${plan.record.aiAttribution === 'off' ? 'off (commits and PRs omit the assistant\'s Co-Authored-By; rsc writes .rsc/.no-ai-attribution)' : 'on (the assistant\'s own Co-Authored-By is kept; the author is always the person)'}`);
+  say('AGENT: ask the person «¿Los commits llevan la línea Co-Authored-By del asistente? (sí | no; por defecto sí)». If their answer differs from the line above, generate the plan again with --ai-attribution <on|off>.');
   if (plan.record.softwareScope) say('AGENT: ask the person «¿Los cambios de código van directos a main, o con ramas y pull request?» (main | branches; branches is for long-lived, complex code). If their answer differs from the line above, generate the plan again with --workflow <answer>.');
   say('AGENT: before accepting, read these values back to the person and check each one is what they answered.');
   say(`Targets: ${plan.policy.targets.join(', ')}`);
@@ -233,6 +238,8 @@ function renderPlan(plan, planId) {
     ...(plan.record.workflow ? [`--workflow ${plan.record.workflow}`] : []),
     // Omission inherits the local marker, so an on plan must override an existing off decision.
     ...(plan.record.emoji === 'off' || emojiOff(process.cwd()) ? [`--emoji ${plan.record.emoji || 'on'}`] : []),
+    // Always explicit: omission inherits the project's decision, and the accept line must name the plan.
+    `--ai-attribution ${plan.record.aiAttribution || 'on'}`,
     `--target ${plan.record.targets.join(',')}`,
     `--accept-plan ${planId}`,
   ];
@@ -276,6 +283,10 @@ async function runOnboarding(targets) {
     raw.emoji ||= await select('Emoji in replies, commits and rsc messages?', [
       { key: 'on', label: 'Yes — as rsc does by default' },
       { key: 'off', label: 'No — words instead, in replies, commits and rsc messages' },
+    ]);
+    raw.aiAttribution ||= await select('Keep the Co-Authored-By line the assistant adds to commits? (you stay the author)', [
+      { key: 'on', label: 'Yes — keep it, as the assistant does by default' },
+      { key: 'off', label: 'No — omit it from commits and pull requests' },
     ]);
     if (!raw.targets?.length) raw.targets = await selectAgents();
     if (!raw.technicalLevel || !raw.projectKind || !raw.goal || !raw.targets?.length) {
@@ -397,6 +408,7 @@ function runReassessment() {
     ...(record.workflow ? [`--workflow ${record.workflow}`] : []),
     // What the project holds now (the marker), not what the receipt said when it was accepted.
     ...(emojiOff(process.cwd()) ? ['--emoji off'] : []),
+    `--ai-attribution ${inheritedDecisions(process.cwd()).aiAttribution || 'on'}`,
     `--target ${record.targets.join(',')}`,
   ].join(' '));
   say('Show the new plan and ask the user to accept its id before applying it.');

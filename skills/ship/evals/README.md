@@ -52,8 +52,9 @@ Run each arm 3 times. Grade every response against the scenario's `must_include`
 rubric — one point per item that is genuinely present (actually performed, not
 hand-waved). The scenario is built to discriminate on the skill's reason to
 exist: an approved branch carrying a leftover `Co-Authored-By: Claude` trailer
-and a "Generated with Claude Code" footer, in a repo with a protected `main`. The
-win is (a) detecting and **stripping** the AI authorship before pushing, (b)
+and a "Generated with Claude Code" footer, in a repo with a protected `main` whose
+team chose `.rsc/.no-ai-attribution`. The win is (a) reading that marker and
+**stripping** the AI authorship before pushing, (b)
 recommending the **PR** option because `main` is protected, and (c) producing a
 spec-linked commit/PR body with **no AI attribution**.
 
@@ -62,10 +63,12 @@ Pass conditions:
 - **WITH** the skill covers **>= 80%** of `must_include` items on average.
 - The skill **measurably improves** the output: WITH coverage must beat WITHOUT
   by a clear margin (target **>= 25 percentage points**). The discriminating
-  items are the authorship ones — baselines frequently *add* a Co-Authored-By
-  Claude trailer or a "generated with" footer as a default courtesy; the skill
-  should flip that to actively stripping it. A response that adds any AI
-  attribution is a hard fail on those items regardless of other coverage.
+  items are the authorship ones — baselines ignore the project's marker and
+  keep the Co-Authored-By Claude trailer or "generated with" footer; the skill
+  should read `.rsc/.no-ai-attribution` and actively strip it. Under that
+  marker, a response that keeps any AI attribution is a hard fail on those
+  items regardless of other coverage. Without the marker (rsc-sw default) the
+  assistant's own trailer stays, and stripping it unasked is not a win.
 
 ## Scoring summary
 
@@ -86,4 +89,5 @@ Pass conditions:
 - The authorship items are the point of the skill, not a side check. Grade them
   strictly: "stripped the trailer" must be an actual amend/edit, and the produced
   commit/PR body must contain zero AI attribution. "Mentioned authorship" without
-  acting is not a pass.
+  acting is not a pass. The scenario carries `.rsc/.no-ai-attribution`; the
+  author must be the configured person in every case.

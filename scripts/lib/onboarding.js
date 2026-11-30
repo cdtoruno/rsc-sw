@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { TARGET_IDS } from '../../targets/index.js';
+import { TARGET_IDS, installedTargets } from '../../targets/index.js';
+import { projectOptOuts } from '../../targets/opt-outs.js';
 import { resolveAgentNames } from '../../targets/agents.js';
 import { loadManifest, skillsForProfile } from './manifest.js';
 import { readManifest } from './manifest-file.js';
@@ -17,6 +18,9 @@ export const ONBOARDING_VALUES = Object.freeze({
   workflow: ['main', 'branches'],
   // Whether rsc may use emoji: in replies, in the commits it asks for, in its own output. `off` is `.rsc/.no-emoji`.
   emoji: ['on', 'off'],
+  // Whether commits and PRs keep the Co-Authored-By trailer the assistant adds on its own (rsc-sw D3).
+  // `on` keeps it (the author is still the person); `off` is `.rsc/.no-ai-attribution`.
+  aiAttribution: ['on', 'off'],
 });
 
 const ignored = new Set([
@@ -64,6 +68,11 @@ export function normalizeOnboarding(raw = {}) {
   // Asked at install for every kind of project. `on` is the absence of the key, so a plan that does not
   // choose is exactly the plan it always was (same record, same id).
   const emoji = clean(raw.emoji) ? oneOf('emoji', clean(raw.emoji).toLowerCase(), ONBOARDING_VALUES.emoji) : 'on';
+  // Always explicit (rsc-sw): a plan of the fork never shares its record, or its id, with an upstream
+  // plan that had no such key. Old receipts are read as they are and never renormalized.
+  const aiAttribution = clean(raw.aiAttribution)
+    ? oneOf('ai-attribution', clean(raw.aiAttribution).toLowerCase(), ONBOARDING_VALUES.aiAttribution)
+    : 'on';
   return {
     schemaVersion,
     technicalLevel,
@@ -72,8 +81,29 @@ export function normalizeOnboarding(raw = {}) {
     ...(needsScope ? { softwareScope } : {}),
     workflow,
     ...(emoji === 'off' ? { emoji } : {}),
+    aiAttribution,
     targets,
   };
+}
+
+/**
+ * What the project already decided about the conventions the onboarding asks for, so re-onboarding
+ * without a flag never undoes them. In order: an accredited install (state files of ours) is read
+ * from its markers; a declared clone (`.rsc.json` with targets and skills) from its `optOuts`, where
+ * an absent name means `on`, as upstream wrote it; anything else is undecided and gets the fork's
+ * defaults. Leftovers under `.rsc/backups/` prove nothing, so they are never looked at.
+ */
+export function inheritedDecisions(cwd = process.cwd()) {
+  if (installedTargets(cwd).length > 0) {
+    const off = (name) => existsSync(join(cwd, '.rsc', `.no-${name}`));
+    return { aiAttribution: off('ai-attribution') ? 'off' : 'on' };
+  }
+  const manifest = readManifest(cwd);
+  if (Array.isArray(manifest?.targets) && manifest.targets.length && Array.isArray(manifest?.skills) && manifest.skills.length) {
+    const declared = projectOptOuts(manifest.optOuts);
+    return { aiAttribution: declared.includes('ai-attribution') ? 'off' : 'on' };
+  }
+  return {};
 }
 
 function extension(file) {
@@ -321,6 +351,9 @@ export function buildOnboardingPlan(record, evidence) {
   decisions.push(gitmojiGuard
     ? selected('gitmoji-guard', 'guard', 'Claude Code supports the commit guard and the accepted code policy includes it.')
     : deferred('gitmoji-guard', 'guard', 'No selected target and project policy justify this Claude-only commit guard.', ['Claude Code is selected and a governed software workflow adopts the convention'], [{ type: 'software-trigger-and-claude' }]));
+  decisions.push(normalized.aiAttribution === 'off'
+    ? excluded('ai-attribution', 'convention', 'Commits and pull requests omit the Co-Authored-By trailer the assistant adds; the author is always the person (.rsc/.no-ai-attribution).', 'declared-intent')
+    : selected('ai-attribution', 'convention', 'Commits and pull requests keep the Co-Authored-By trailer the assistant adds on its own; the author is always the person.'));
   decisions.push(selected('memory', 'capability', 'Local bounded project memory supports continuity without an external account.'));
   decisions.push(selected('harness-documents', 'route', 'The accepted profile and plan are persisted under 02-DOCS/wiki/harness/.'));
   decisions.push(excluded('context7', 'integration', 'External MCP connections require a separate, provider-specific consent flow and are outside this local harness plan.'));

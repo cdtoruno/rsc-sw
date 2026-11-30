@@ -46,7 +46,7 @@ version: v1.0.0
 
 10. Work happens on a branch off `<default>`; merge via PR. Direct pushes to `<default>` are
     not allowed.
-11. **Git authorship is the human's.** No `Co-Authored-By` an AI, no "generated with" footer.
+11. **Git authorship is the human's.** The author is always the configured person, never an AI. The assistant's own `Co-Authored-By` trailer is kept unless the project has `.rsc/.no-ai-attribution`.
     Enforced at the `ship` phase.
 
 ## 5. Security & privacy floor

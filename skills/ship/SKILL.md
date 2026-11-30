@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Use when a verified branch that passed its closing review has to land — the close of rsc ASDD: safety checks, an explainer for the human (what changed, what the checks proved and would not catch), then three landing options (merge, PR with Testing/Risk/How to revert, park/discard). Risk tier 0-1 with CI green may self-merge; tier 2 waits for human approval. Authorship always the human, never an AI trailer. NOT running the gates (that is `verify`), NOT reading the diff for defects (that is `review`), NOT shipping to a server (that is `deployment`)."
+description: "Use when a verified branch that passed its closing review has to land — the close of rsc ASDD: safety checks, an explainer for the human (what changed, what the checks proved and would not catch), then three landing options (merge, PR with Testing/Risk/How to revert, park/discard). Risk tier 0-1 with CI green may self-merge; tier 2 waits for human approval. Author always the human; the assistant's Co-Authored-By kept unless `.rsc/.no-ai-attribution`. NOT running the gates (that is `verify`), NOT reading the diff for defects (that is `review`), NOT shipping to a server (that is `deployment`)."
 tags: [asdd, ship, release, pr, risk]
 recommends: []
 profiles: [core, full]
@@ -13,23 +13,24 @@ Ship is the **last step** of ASDD's closing stage (`../asdd/SKILL.md`), after th
 
 This skill owns one decision and its safe execution: **how does this work integrate?** It does not write code, run test gates, or read the diff for defects — those phases already happened. It is the **close, not the open**: creating the isolated branch or worktree is `../worktrees/SKILL.md`, taking the gates green is `../verify/SKILL.md`, reading the diff adversarially is `../review/SKILL.md`, and putting merged code onto a server is `../deployment/SKILL.md`.
 
-## The hard rule: git authorship is the responsible person, never an AI
+## The hard rule: git authorship is the responsible person
 
-> **Every commit and every PR ships under the name of the responsible person — the configured git user. No `Co-Authored-By: Claude`. No `Co-Authored-By` for any AI. No "🤖 Generated with Claude Code" footer. No "made by an agent" line in the PR body. Nothing that attributes the work to a tool.**
+> **Every commit and every PR ships under the name of the responsible person — the configured git user. Never an AI, an agent or a bot as author or committer.** The `Co-Authored-By` trailer and the PR footer that the assistant adds on its own are **kept by default**: they say a tool helped, not who is responsible. They go **only when the project has `.rsc/.no-ai-attribution`** — then no `Co-Authored-By` for any AI, no "Generated with" footer, no "made by an agent" line, nothing that attributes the work to a tool.
 
-This is absolute — not a preference to weigh against convenience — because a commit is a permanent, published claim about who wrote something. The work is the responsible person's; the agent is a tool they used, like an editor or a compiler, and you do not credit the compiler in the commit message. Once a forged trailer is pushed it is in everyone's history and only a rewrite removes it.
+The author is absolute — not a preference to weigh against convenience — because a commit is a permanent, published claim about who is responsible for something. The trailer is the project's decision (`rsc-sw onboard --ai-attribution <on|off>`), not yours per commit: follow the marker, and never hand-write a trailer the assistant did not add.
 
 Concretely, before any commit or PR:
 
 - **Never** pass `--author` to set another author. The repo's configured `user.name` / `user.email` — the responsible person — is the author and committer.
 - If `git config user.email` is unset or is an agent/bot identity, **stop and ask** which identity to commit under — do not guess, and do not substitute an agent identity.
-- If you find a Claude/AI trailer in a commit you are about to push (e.g. left over from an upstream tool), **strip it** before the branch lands.
+- **With `.rsc/.no-ai-attribution`**: if you find a Claude/AI trailer in a commit you are about to push, **strip it** before the branch lands. **Without it**: leave the assistant's own trailer as it is.
 
-Verify it after writing the commit. A non-empty match is a blocker: amend and re-check before the branch goes anywhere.
+Verify it after writing the commit. The author line must be the configured person; with `.rsc/.no-ai-attribution`, a non-empty match is a blocker: amend and re-check before the branch goes anywhere.
 
 ```bash
-git log -1 --format='%an <%ae>%n%n%b' | grep -iE 'co-authored-by.*(claude|anthropic|ai)|generated with|claude code' \
-  && echo "AUTHORSHIP VIOLATION — strip the trailer before shipping" \
+git log -1 --format='%an <%ae>'   # the author: always the configured person
+[ -e .rsc/.no-ai-attribution ] && git log -1 --format='%b' | grep -iE 'co-authored-by.*(claude|anthropic|ai)|generated with|claude code' \
+  && echo "AUTHORSHIP VIOLATION — this project omits AI trailers: strip it before shipping" \
   || echo "authorship clean"
 ```
 
@@ -50,7 +51,7 @@ Run this before presenting the landing options. Any unchecked item is a stop —
 - [ ] **Risk tier known** — `npx @ericrisco/rsc risk --base main` run; its tier, classes and `human approval` line go into the PR's Risk section.
 - [ ] **No `blocking` entry in the decision queue** (`## Decision queue` in `progress/<slug>.md`) — or the PR says which remain and it does not self-merge. `review-after` entries never block; they are listed in the PR body (or the parked summary) for the human.
 - [ ] **No secrets in the diff** — scan the staged/branch diff for keys, tokens, `.env` values (`git diff main... | grep -iE 'api[_-]?key|secret|password|token|BEGIN .*PRIVATE KEY'`). A hit is a blocker; remove it, and rotate it if it was ever pushed.
-- [ ] **Authorship is the responsible person** — `git config user.email` is the configured human; no AI trailer in any commit on the branch (run the grep above across `main..HEAD`).
+- [ ] **Authorship is the responsible person** — `git config user.email` is the configured human and authors every commit on the branch; with `.rsc/.no-ai-attribution`, no AI trailer in any of them (run the grep above across `main..HEAD`).
 - [ ] **Commit history is intelligible** — squashed or organized so the history reads as deliberate, not "wip wip fix fix".
 
 ```bash
@@ -137,7 +138,7 @@ Stacked PR / feature-track support still fits inside the three landing options: 
 
 ```bash
 git switch main && git pull --ff-only
-git merge --no-ff feature/<slug> -m "✨ feat: <what shipped> (<spec-slug>)"   # no AI trailer
+git merge --no-ff feature/<slug> -m "✨ feat: <what shipped> (<spec-slug>)"   # author: the configured git user
 git push origin main
 # the merge above already retired the worktree and its branch: post-merge does it
 git branch -d feature/<slug> 2>/dev/null || true   # no worktree involved? then the branch alone
@@ -152,16 +153,16 @@ If something did survive, it survived *for a reason* — read it rather than for
 
 ### Option 2 — pull request
 
-Write the **commit(s)** clean, push, then open the PR with `gh`. The PR body links the spec/plan and lists what shipped — **and carries no AI attribution.**
+Write the **commit(s)** clean, push, then open the PR with `gh`. The PR body links the spec/plan and lists what shipped — **the assistant's own footer stays unless the project has `.rsc/.no-ai-attribution`, and none is ever hand-written.**
 
 ```bash
 git push -u origin feature/<slug>
 gh pr create \
   --title "✨ feat: <what shipped> (<spec-slug>)" \
-  --body-file /tmp/ship-pr-body.md          # body authored per the template below — NO AI footer
+  --body-file /tmp/ship-pr-body.md          # body authored per the template below — footer per .rsc/.no-ai-attribution
 ```
 
-PR body shape (no generated-with line, ever):
+PR body shape (no generated-with line written by hand; with `.rsc/.no-ai-attribution`, none at all):
 
 ```markdown
 ## What
@@ -225,7 +226,7 @@ The commit is the durable record. Make it describe the change and tie it to the 
 
 - **Subject:** `<gitmoji> type: imperative summary (<spec-slug>)` — `✨ feat:`, `🐛 fix:`, `♻️ refactor:`, etc. Under ~72 chars. The gitmoji is **not optional**: on Claude Code a PreToolUse guard denies a `git commit -m` without one, and the refusal hands back the corrected message. Emoji → intention table: `../git-workflow/references/gitmoji.md`.
 - **Body:** *why*, not a restatement of the diff. Reference the spec slug and any decision logged in `decisions.md`.
-- **Footer:** issue/PR refs only. **No `Co-Authored-By` for any AI. No "generated with" line.** This is where the violation usually sneaks in — leave the footer clean.
+- **Footer:** issue/PR refs, plus the `Co-Authored-By` trailer the assistant adds on its own — kept by default. **With `.rsc/.no-ai-attribution`: no `Co-Authored-By` for any AI, no "generated with" line** — this is where it sneaks in, so leave the footer clean. Never hand-write a trailer the assistant did not add.
 
 ## Model tier — `light` (opt-in routing)
 
@@ -241,7 +242,7 @@ In the `orient` voice: the explainer, the checklist result in one line, the thre
 
 | Rationalization | Reality |
 | --- | --- |
-| "I'll add `Co-Authored-By: Claude` / a 'Generated with Claude Code' footer to be transparent" | It forges the record. The work is the responsible person's — no AI trailer, ever. Strip it. |
+| "I'll commit as the agent / hand-write a `Co-Authored-By: Claude` / strip the assistant's trailer by my own taste" | The author is always the responsible person. The trailer follows the project: the assistant's own is kept by default and stripped only with `.rsc/.no-ai-attribution`. Never decide it per commit. |
 | "Review didn't formally approve but it's obviously fine" | No verdict = not ready. Ship runs on APPROVE or APPROVE WITH NITS only. Route back to review. |
 | "Tier 2, but the three refuters approved — I'll self-merge" | An agent's approval never counts as a human's. Tier 2 waits for human approval. |
 | "Tier 2, one reviewer was enough here" | The push gate wants the panel recorded (`review ledger panel … --lenses correctness,security,tests`). Run the three, record them, then push. |

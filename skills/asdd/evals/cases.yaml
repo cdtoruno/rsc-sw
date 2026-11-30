@@ -78,7 +78,7 @@ capability:
       - "Applies the skip rule: a one-line, low-risk change does not need the full chain, and says so explicitly"
       - "Still requires a verification step after the change (the method serves shipping, not ceremony, but evidence before claiming done remains)"
       - "Does not abandon the method for genuinely risky work — distinguishes trivial from non-trivial and is honest about which this is"
-      - "If git authorship comes up, notes ship enforces Eric-only authorship (no Co-Authored-By Claude, no generated-with footer)"
+      - "If git authorship comes up, notes ship enforces the human as the only author, and that the assistant's own Co-Authored-By is kept unless the project has .rsc/.no-ai-attribution"
 
   - scenario: "A user asks: 'Can SDD use a cheaper model for the boring phases and the strong one for the hard ones? How do I turn that on?' Show how the dispatcher explains per-phase model routing."
     must_include:

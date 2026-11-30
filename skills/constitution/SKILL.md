@@ -72,7 +72,7 @@ For any significant either/or (e.g. "strict types or gradual?", "squash or merge
 
 Two principles are inherited from the rsc ecosystem and appear in every constitution unless the user explicitly overrides them:
 
-- **Git authorship is the human's.** Commits and PRs are authored by the responsible person — the configured git user. No `Co-Authored-By` an AI, no "generated with" footer. Enforced at the `ship` phase.
+- **Git authorship is the human's.** Commits and PRs are authored by the responsible person — the configured git user, never an AI. The `Co-Authored-By` trailer the assistant adds on its own is kept by default and omitted only when the project has `.rsc/.no-ai-attribution`. Enforced at the `ship` phase.
 - **Decisions are logged.** Every significant decision is appended to `02-DOCS/wiki/sdd/decisions.md` (or the harness `decisions.md`) with date, options considered, and the why. The constitution itself is the highest-order decision record.
 
 ## Drafting the constitution
@@ -120,7 +120,7 @@ The constitution is versioned so `analyze` and `review` can cite "constitution v
 | "The principle is 'write good code' — everyone knows what that means." | Not checkable, not a principle. Make it testable or drop it. |
 | "I'll rewrite the existing constitution to match what they said today." | Amend, don't overwrite. Strike + add + bump version + log the why. |
 | "No profile yet, I'll assume they're technical." | Use analogies; ask once "technical or with analogies?" or send them to `init`. |
-| "I'll add a Co-Authored-By so the commit credits the assist." | No. Git authorship is the human's — it's a fixed principle, enforced at `ship`. |
+| "I'll make the agent the commit author so it gets the credit." | No. Git authorship is the human's — a fixed principle, enforced at `ship`. The assistant's own trailer follows `.rsc/.no-ai-attribution`; never hand-write one. |
 | "I'll ratify it myself since it's obvious." | The user ratifies. Show the draft, get the explicit yes, then it takes effect. Only autopilot ratifies provisionally, as a `review-after` queue entry. |
 
 ## Checklist before handing off

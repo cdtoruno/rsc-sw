@@ -102,6 +102,7 @@ function recoveryCommand(plan, planId) {
     ...(record.workflow ? [`--workflow ${record.workflow}`] : []),
     // Rollback may restore an off marker: retry the accepted choice, not that local default.
     `--emoji ${record.emoji || 'on'}`,
+    `--ai-attribution ${record.aiAttribution || 'on'}`,
     `--target ${record.targets.join(',')}`,
     `--accept-plan ${planId}`,
   ].join(' ');
@@ -285,6 +286,30 @@ export function applyEmojiDecision(cwd, emoji) {
   } else rmSync(marker, { force: true });
 }
 
+/**
+ * «Co-Authored-By sí | no» is the project's `.rsc/.no-ai-attribution` (a PROJECT opt-out, recorded in
+ * .rsc.json, rebuilt in a clone). Only `off` writes it; a record without the key (upstream's) is `on`.
+ * Written before the targets are applied, because Claude's wireHook reads it to decide the attribution.
+ */
+export function applyAttributionDecision(cwd, aiAttribution) {
+  const marker = join(cwd, '.rsc', '.no-ai-attribution');
+  if (aiAttribution === 'off') {
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(marker, '');
+  } else rmSync(marker, { force: true });
+}
+
+/**
+ * Markers the onboarding writes and that later commands toggle (`rsc emoji`, a hand-made opt-out, the
+ * attribution default). Snapshotted with the transaction so a failed onboarding rolls them back, and
+ * kept OUT of the plan's digests, or toggling one would read as drift.
+ */
+export const MUTABLE_DECISION_MARKERS = Object.freeze([
+  '.rsc/.no-emoji',
+  '.rsc/.no-ai-attribution',
+  '.rsc/attribution-default',
+]);
+
 export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planId, now = new Date(), apply = applyInstall }) {
   if (identifyPlan(plan) !== planId) throw new Error('RSC_PLAN_CHANGED: regenerate the plan and ask the user to accept the new id');
   const previousManifest = readManifest(cwd);
@@ -294,8 +319,8 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
     ...(plan.governedPaths || []),
     ...(previousPlan?.governedPaths || []),
     '.rsc.json',
-    // Mutable after onboarding: snapshot it for rollback without adding it to the plan's digests.
-    '.rsc/.no-emoji',
+    // Mutable after onboarding: snapshot them for rollback without adding them to the plan's digests.
+    ...MUTABLE_DECISION_MARKERS,
     // Same for the git-permissions files: off by default and toggled later, so outside the plan, but
     // an onboarding that wires or unwires them must still roll them back.
     ...[...plan.policy.targets, ...(previousPlan?.policy?.targets || [])]
@@ -327,6 +352,7 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
   try {
     applyWorkflowDecision(cwd, plan.record.workflow);
     applyEmojiDecision(cwd, plan.record.emoji);
+    applyAttributionDecision(cwd, plan.record.aiAttribution);
     for (const target of previousPlan?.policy?.targets || []) {
       if (!plan.policy.targets.includes(target)) removeTargetInstall({ cwd, target });
     }

@@ -117,9 +117,9 @@ at position 0 and rejects the emoji prefix. Either widen its `headerPattern` —
 `references/gitmoji.md` — or move the emoji behind the header (`feat(api): ✨ add cursor paging`),
 which every parser accepts. Both forms satisfy this convention; dropping the gitmoji does not.
 
-**Authorship is always the human author — the configured git user.** Never add a `Co-Authored-By: Claude` trailer, never a
-"Generated with" footer, never any line crediting an AI tool — in a commit *or* a PR body. The work
-is the author's; the agent is a tool, like the compiler.
+**Authorship is always the human author — the configured git user**, never `--author` an AI. The `Co-Authored-By`
+trailer the assistant adds on its own is kept by default; with `.rsc/.no-ai-attribution` there is no AI
+trailer and no "Generated with" footer — in a commit *or* a PR body. Never hand-write one either.
 
 ## History hygiene — rebase, merge, or squash?
 
@@ -204,14 +204,14 @@ enough to hand over. Setting up the isolated checkout *before* you start coding 
 | `BREAKING CHANGE` lowercase                            | tooling won't detect it → wrong (too-low) bump            | uppercase `BREAKING CHANGE:` in the footer            |
 | PR with no description                                | reviewer reverse-engineers intent from the diff           | `--fill` plus a why, link the issue                   |
 | Tagging a release with no notes                       | users can't tell what changed                             | `gh release create --generate-notes`                  |
-| `Co-Authored-By: Claude` / "Generated with" footer    | forges authorship onto a tool                             | author is the configured git user; no AI attribution |
+| An AI as author / a hand-written AI trailer           | forges authorship onto a tool                             | author is the configured git user; trailer per `.rsc/.no-ai-attribution` |
 
 ## Checklist — before a PR or a release
 
 - [ ] Working tree clean (`git status`), no stray or generated files staged.
 - [ ] Branch rebased on / merged with current `main`; no avoidable conflicts.
 - [ ] Every commit carries its gitmoji **and** a conventional header; `wip`/scratch commits squashed away.
-- [ ] No secrets, no AI-attribution trailers.
+- [ ] No secrets; author is the configured git user; no AI trailers when `.rsc/.no-ai-attribution` exists.
 - [ ] PR body explains the why and links the issue (`Fixes #`).
 - [ ] (Release) version bump **derived from the commit log**, tag is `vX.Y.Z`, annotated.
 - [ ] (Release) `gh release create vX.Y.Z --generate-notes`; version confirmed before publishing (immutable once published).

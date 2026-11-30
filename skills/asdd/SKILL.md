@@ -174,7 +174,7 @@ A run stopped mid-flight writes `02-DOCS/wiki/sdd/sessions/<date>-<slug>.md` ins
 | "The reviewer agent approved it, merge." | An agent's approval never counts as a human's. Tier 2 waits. |
 | "The screenshots look alike." | Compare against a reference the human approved, or a deterministic diff. |
 | "`asdd` should write the spec itself." | It dispatches. `specify` owns the spec. |
-| "Ship with Co-Authored-By: Claude." | Authorship is the responsible person. No AI trailer, no generated-with footer. |
+| "Ship with the agent as the commit author." | The author is always the responsible person. The assistant's own `Co-Authored-By` is kept by default and omitted only with `.rsc/.no-ai-attribution`. |
 
 ## Start here
 

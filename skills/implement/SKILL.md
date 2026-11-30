@@ -66,7 +66,7 @@ GREEN    → write the least code that makes that test pass. No extra features, 
 TRIANGULATE → add the smallest edge-case test that proves the behavior is not hard-coded
            (only when config.testing.strict_tdd is true and the task has meaningful edge cases).
 REFACTOR → with the test green, clean up names/duplication/shape. Re-run; still green. Only now.
-COMMIT   → commit this task as one logical unit (authorship = the human author, the configured git user; no AI attribution; see ship for the rule).
+COMMIT   → commit this task as one logical unit (authorship = the human author, the configured git user; the assistant's own trailer only as `.rsc/.no-ai-attribution` allows; see ship for the rule).
 ```
 
 The order is load-bearing. **Red before green** is not a suggestion — a test you write *after* the
@@ -349,7 +349,7 @@ outranks the plan, and the plan outranks your in-the-moment preference.
 ## Checklist (copy per task)
 
 ```text
-- [ ] a) RED for the right reason → GREEN → REFACTOR; committed as one unit (authorship = the configured git user, no AI attribution)
+- [ ] a) RED for the right reason → GREEN → REFACTOR; committed as one unit (authorship = the configured git user; AI trailer per `.rsc/.no-ai-attribution`)
 - [ ] b) `rsc risk` on the task diff; tier recorded
 - [ ] c) `review ledger round <slug>/<task>` before each review (≤ 3); by tier, fresh context, no pre-judging
 - [ ] d) `review consolidate` + `finding-verifier`; `review ledger record`; outcomes closed

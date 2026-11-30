@@ -111,7 +111,7 @@ test('r1-5: without --emoji the record is the one upstream makes, and the accept
   const out = run(cwd, ['onboard', ...software]).stdout;
   assert.doesNotMatch(out.split('\n').find((l) => l.startsWith('Accept exactly')), /--emoji/);
   const record = normalizeOnboarding({ technicalLevel: 'technical', projectKind: 'software', softwareScope: 'small', goal: 'A calculator', targets: ['claude'] });
-  assert.deepEqual(Object.keys(record), ['schemaVersion', 'technicalLevel', 'projectKind', 'goal', 'softwareScope', 'workflow', 'targets']);
+  assert.deepEqual(Object.keys(record), ['schemaVersion', 'technicalLevel', 'projectKind', 'goal', 'softwareScope', 'workflow', 'aiAttribution', 'targets']);
 });
 
 test('r1-6: with the marker the animated banner and select() draw no sparkle glyphs', () => {

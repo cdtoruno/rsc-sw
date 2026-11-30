@@ -47,6 +47,15 @@ export function hookWiringOf(entry) {
 // other settings are preserved. Empty event arrays (and an empty hooks object) are
 // pruned so we don't leave noise behind.
 const ATTRIBUTION_MARKER = '.rsc/attribution-default';
+// «sin Co-Authored-By» (a PROJECT opt-out): only with it does rsc hide the assistant's own trailer.
+const AI_ATTRIBUTION_OPT_OUT = '.no-ai-attribution';
+
+// The empty attribution is rsc's only when rsc wrote it (the marker) and it is still untouched. The
+// same value set by the person before rsc stays theirs.
+function ownedAttributionDefault(settings, root) {
+  const a = settings.attribution;
+  return Boolean(existsSync(join(root, ATTRIBUTION_MARKER)) && a && Object.keys(a).length === 2 && a.commit === '' && a.pr === '');
+}
 
 export function unwireHook(paths) {
   const finish = (removed) => { pruneClaudeBootstrap(paths.projectRoot); return removed; };
@@ -60,11 +69,9 @@ export function unwireHook(paths) {
   if (!existsSync(file)) return finish(removed);
   let settings;
   try { settings = JSON.parse(readFileSync(file, 'utf8')); } catch { return finish(removed); }
-  // wireHook's attribution default goes back out with it — only when wireHook wrote it (the marker)
-  // and it is still untouched. The same value set by the person before rsc stays theirs.
+  // wireHook's attribution default goes back out with it — only when wireHook wrote it.
   const marker = join(paths.projectRoot, ATTRIBUTION_MARKER);
-  const a = settings.attribution;
-  const ours = existsSync(marker) && a && Object.keys(a).length === 2 && a.commit === '' && a.pr === '';
+  const ours = ownedAttributionDefault(settings, paths.projectRoot);
   if (ours) delete settings.attribution;
   try { rmSync(marker, { force: true }); } catch { /* cleanup never fails the uninstall */ }
   if (!settings.hooks) {
@@ -331,13 +338,20 @@ export function wireHook(paths, sourceMd, policy = {}) {
   }
   if (!settings.hooks.PreToolUse.length) delete settings.hooks.PreToolUse;
 
-  // Authorship is the responsible person, never an AI trailer (constitution P8). Claude Code's own
-  // default adds a Co-Authored-By line to commits and a footer to PRs, and the 4.0.4 run had to rebase
-  // them out by hand. Empty strings hide both. A choice already in the file is the person's and stays.
-  if (settings.attribution === undefined && settings.includeCoAuthoredBy === undefined) {
-    settings.attribution = { commit: '', pr: '' };
-    mkdirSync(join(paths.projectRoot, '.rsc'), { recursive: true });
-    writeFileSync(join(paths.projectRoot, ATTRIBUTION_MARKER), '');
+  // The author is always the responsible person; the Co-Authored-By trailer Claude Code adds on its
+  // own is kept by default (rsc-sw D3). Only `.rsc/.no-ai-attribution` hides it, with empty strings
+  // for the commit trailer and the PR footer. A choice already in the file is the person's and stays.
+  // Without the opt-out, an empty default rsc wrote earlier goes back out, marker and all.
+  const marker = join(paths.projectRoot, ATTRIBUTION_MARKER);
+  if (existsSync(join(paths.projectRoot, '.rsc', AI_ATTRIBUTION_OPT_OUT))) {
+    if (settings.attribution === undefined && settings.includeCoAuthoredBy === undefined) {
+      settings.attribution = { commit: '', pr: '' };
+      mkdirSync(join(paths.projectRoot, '.rsc'), { recursive: true });
+      writeFileSync(marker, '');
+    }
+  } else if (ownedAttributionDefault(settings, paths.projectRoot)) {
+    delete settings.attribution;
+    rmSync(marker, { force: true });
   }
 
   mkdirSync(dirname(file), { recursive: true });
