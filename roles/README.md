@@ -58,7 +58,9 @@ Opciones comunes: `--modelo` y `--esfuerzo` en `plan`, `ejecutar` y `revisar`. V
 
 ## Instalación (solo por proyecto, D6)
 
-En v1 la capa de roles se instala por proyecto: no se toca `~/.gemini`, `~/.claude` ni `~/.codex`. Las skills `orquestar`, `ejecutar` y `revisar` se instalan con `rsc-sw add orquestar ejecutar revisar`, y el estado vive en `.rsc/roles/` del propio repositorio.
+En v1 la capa de roles se instala por proyecto: no se toca `~/.gemini`, `~/.claude` ni `~/.codex`. Lo habitual es elegirla en el onboarding con `rsc-sw onboard … --roles gemini:orquesta,claude:ejecuta,codex:revisa` (por defecto `off`; cada rol `orquesta`, `ejecuta` y `revisa` una sola vez, con `gemini`, `antigravity`, `claude` o `codex`). Al aceptar el plan se instalan las skills `orquestar`, `ejecutar` y `revisar`, se guarda `roles` en `.rsc.json` y se copian los contratos y el esquema a `.rsc/roles/` (rutas gobernadas por el plan). También se pueden añadir solo las skills con `rsc-sw add orquestar ejecutar revisar`; el estado vive en `.rsc/roles/` del propio repositorio.
+
+`rsc-sw doctor` informa de la sección `roles` cuando `.rsc.json` la declara: CLIs `agy`, `claude` y `codex` (solo `--version`, sin gastar cuota), sesión local presente o ausente (solo existencia de archivos, nunca su contenido), validez de los contratos de `.rsc/roles/` y presencia de las tres skills. Un contrato o una skill que falta marca el arnés como no sano; un CLI o una sesión ausentes son solo avisos.
 
 **Permiso estable en `agy`:** basta una sola regla `permissions.allow` para el comando `rsc-sw roles` (en lugar de un `claude -p …` por tarea). Las llamadas a `claude` y `codex` que hace el script necesitan red, así que deben ejecutarse fuera del sandbox de `agy`; la preparación local (`git`, `sha256sum`, pruebas) puede quedarse dentro.
 

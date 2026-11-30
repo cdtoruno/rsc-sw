@@ -15,7 +15,7 @@ import { join } from 'node:path';
 export const MANIFEST = '.rsc.json';
 export const manifestPath = (cwd = process.cwd()) => join(cwd, MANIFEST);
 
-const KEYS = ['version', 'targets', 'skills', 'agents', 'ownSkills', 'catalogVersion', 'tier', 'optOuts', 'memory', 'gitPermissions', 'agentModels', 'worktreeManager', 'onboarding'];
+const KEYS = ['version', 'targets', 'skills', 'agents', 'ownSkills', 'catalogVersion', 'tier', 'optOuts', 'memory', 'gitPermissions', 'agentModels', 'worktreeManager', 'roles', 'onboarding'];
 
 export function readManifest(cwd = process.cwd()) {
   const file = manifestPath(cwd);
@@ -44,8 +44,17 @@ export function readManifest(cwd = process.cwd()) {
     // strings survive the read; what each value may contain is checked where it is rendered.
     agentModels: agentModelsFrom(raw.agentModels),
     worktreeManager: raw.worktreeManager === 'orca' ? 'orca' : undefined,
+    // rsc-sw F4 — `{ orquesta, ejecuta, revisa }` from `onboard --roles`. Only a plain object of
+    // strings survives the read; what each value may be is checked by parseRoles where it is used.
+    roles: rolesFrom(raw.roles),
     onboarding: raw.onboarding ?? undefined,
   };
+}
+
+function rolesFrom(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const roles = ['orquesta', 'ejecuta', 'revisa'];
+  return roles.every((role) => typeof value[role] === 'string') ? Object.fromEntries(roles.map((role) => [role, value[role]])) : undefined;
 }
 
 function agentModelsFrom(value) {

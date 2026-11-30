@@ -30,6 +30,7 @@ import {
 } from './lib/onboarding.js';
 import { applyAcceptedOnboarding, verifyOnboarding, ensureHarnessSkeleton, harnessReadiness } from './lib/onboarding-apply.js';
 import { CONSTITUTION_PATH, constitutionIsDraft, ensureConstitutionDraft } from './lib/constitution-draft.js';
+import { formatRoles, parseRoles } from './lib/roles-onboarding.js';
 
 const rawArgv = process.argv.slice(2);
 // With `.rsc/.no-emoji` in the project, everything `say` prints is in words (targets/emoji-policy.mjs).
@@ -78,7 +79,7 @@ const PURGE_HELP = [
 // `--accompaniment` stays listed although the dial is retired: old scripts and agents still pass it,
 // and its value must keep being skipped rather than read as a command or a skill id.
 const GLOBAL_VALUE_FLAGS = new Set([
-  '--topic', '--target', '--technical-level', '--accompaniment', '--project-kind', '--goal', '--goal-base64', '--software-scope', '--workflow', '--emoji', '--gitmoji', '--ai-attribution', '--accept-plan',
+  '--topic', '--target', '--technical-level', '--accompaniment', '--project-kind', '--goal', '--goal-base64', '--software-scope', '--workflow', '--emoji', '--gitmoji', '--ai-attribution', '--roles', '--accept-plan',
 ]);
 const COMMANDS = new Set(['ingest', 'copy', 'onboard', 'reassess', 'add', 'install', 'consult', 'catalog', 'audit', 'list', 'doctor', 'memory', 'knowledge-sync', 'git-permissions', 'agent-model', 'agents', 'emoji', 'main', 'isolation', 'sync', 'backups', 'restore', 'upgrade', 'registry', 'worktrees', 'capabilities', 'review', 'risk', 'spec', 'sello', 'repair', 'uninstall', 'purge', 'roles']);
 // Sync preserves project decisions. Only these explicit transitions clear an opt-out;
@@ -137,6 +138,8 @@ function onboardingInput(targets) {
     // Emoji off is gitmoji off: an explicit `--emoji off` never inherits a gitmoji it cannot have.
     gitmoji: value('gitmoji') ?? (emoji === 'off' ? 'off' : inherited.gitmoji),
     aiAttribution: value('ai-attribution') ?? inherited.aiAttribution,
+    // rsc-sw F4: not given → off. Validated by normalizeOnboarding (RSC_ONBOARDING_INVALID).
+    roles: value('roles'),
     targets,
   };
 }
@@ -146,7 +149,7 @@ function onboardingRequired(raw, action = 'onboard') {
     code: 'RSC_ONBOARDING_REQUIRED',
     schemaVersion: 1,
     missing: missingOnboardingFields(raw),
-    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --goal "<what you want>" --target <assistant> --software-scope <small|growing|complex> --workflow <main|branches> (rsc-sw is for software projects only: --project-kind is software, the default; also: --emoji <on|off>, default off; --gitmoji <on|off>, default off, on needs --emoji on; --ai-attribution <on|off>, default on)`,
+    recovery: `Run rsc-sw ${action} --technical-level <non-technical|mixed|technical> --goal "<what you want>" --target <assistant> --software-scope <small|growing|complex> --workflow <main|branches> (rsc-sw is for software projects only: --project-kind is software, the default; also: --emoji <on|off>, default off; --gitmoji <on|off>, default off, on needs --emoji on; --ai-attribution <on|off>, default on; --roles <off|assistant:orquesta,assistant:ejecuta,assistant:revisa>, default off)`,
     // Each value is the person's own answer, asked as a question. Never infer one from the code or
     // from a nearby answer: a field test mapped «mixto» to technical and «growing» to small.
     ask: {
@@ -157,6 +160,7 @@ function onboardingRequired(raw, action = 'onboard') {
       emoji: 'Emoji in replies, commits and rsc messages? (on | off — default off)',
       gitmoji: 'Only with emoji on: open every commit with a gitmoji? (on | off — default off)',
       'ai-attribution': 'Keep the Co-Authored-By trailer the assistant adds to commits? The author is always you. (on | off — default on)',
+      roles: 'Three-role flow: who orchestrates, executes and reviews? (off | gemini:orquesta,claude:ejecuta,codex:revisa — default off)',
       target: 'Which assistants? (claude, codex, gemini, antigravity)',
     },
   };
@@ -208,6 +212,8 @@ function renderPlan(plan, planId) {
   say('AGENT: only if emoji is on, ask «¿Los commits llevan gitmoji delante del tipo? (sí | no; por defecto no)». If their answer differs from the line above, generate the plan again with --gitmoji <on|off>.');
   say(`Co-author trailer: ${plan.record.aiAttribution === 'off' ? 'off (commits and PRs omit the assistant\'s Co-Authored-By; rsc writes .rsc/.no-ai-attribution)' : 'on (the assistant\'s own Co-Authored-By is kept; the author is always the person)'}`);
   say('AGENT: ask the person «¿Los commits llevan la línea Co-Authored-By del asistente? (sí | no; por defecto sí)». If their answer differs from the line above, generate the plan again with --ai-attribution <on|off>.');
+  say(`Roles: ${plan.record.roles ? `${formatRoles(plan.record.roles)} (${plan.record.roles.orquesta} orchestrates, ${plan.record.roles.ejecuta} executes, ${plan.record.roles.revisa} reviews read-only; contracts in .rsc/roles/, gates with \`rsc-sw roles\`)` : 'off (no three-role flow)'}`);
+  say('AGENT: ask the person «¿Activas el flujo de tres roles (orquesta, ejecuta, revisa)? (no | gemini:orquesta,claude:ejecuta,codex:revisa; por defecto no)». If their answer differs from the line above, generate the plan again with --roles <off|mapping>.');
   if (plan.record.softwareScope) say('AGENT: ask the person «¿Los cambios de código van directos a main, o con ramas y pull request?» (main | branches; branches is for long-lived, complex code). If their answer differs from the line above, generate the plan again with --workflow <answer>.');
   say('AGENT: before accepting, read these values back to the person and check each one is what they answered.');
   say(`Targets: ${plan.policy.targets.join(', ')}`);
@@ -246,6 +252,7 @@ function renderPlan(plan, planId) {
     `--emoji ${plan.record.emoji || 'on'}`,
     `--gitmoji ${plan.record.gitmoji || (plan.record.emoji === 'off' ? 'off' : 'on')}`,
     `--ai-attribution ${plan.record.aiAttribution || 'on'}`,
+    ...(plan.record.roles ? [`--roles ${formatRoles(plan.record.roles)}`] : []),
     `--target ${plan.record.targets.join(',')}`,
     `--accept-plan ${planId}`,
   ];
@@ -300,6 +307,12 @@ async function runOnboarding(targets) {
       { key: 'on', label: 'Yes — keep it, as the assistant does by default' },
       { key: 'off', label: 'No — omit it from commits and pull requests' },
     ]);
+    if (flag('roles') === undefined) {
+      raw.roles = await select('Three-role flow (one assistant orchestrates, one executes, one reviews read-only)?', [
+        { key: 'off', label: 'No — one assistant at a time (default)' },
+        { key: 'gemini:orquesta,claude:ejecuta,codex:revisa', label: 'Yes — Gemini orchestrates, Claude executes, Codex reviews (rsc-sw roles)' },
+      ]);
+    }
     if (!raw.targets?.length) raw.targets = await selectAgents();
     if (!raw.technicalLevel || !raw.projectKind || !raw.goal || !raw.targets?.length) {
       say('Cancelled — nothing was touched.');
@@ -411,6 +424,10 @@ function runReassessment() {
   for (const item of recommendations) say(`  ${item.kind}/${item.id}: ${item.explanation}`);
   const record = recommendations[0].suggestedRecord || plan.record;
   const now = inheritedDecisions(process.cwd());
+  // The roles the project declares now (.rsc.json), as with the markers below. A committed file: only
+  // a mapping parseRoles accepts is repeated in a command an agent will run.
+  let roles = null;
+  try { roles = parseRoles(manifest.roles); } catch { /* invalid → not repeated; doctor reports it */ }
   say('Review a new plan; nothing has been installed:');
   say([
     'rsc-sw onboard',
@@ -423,6 +440,7 @@ function runReassessment() {
     `--emoji ${now.emoji || 'off'}`,
     `--gitmoji ${now.gitmoji || 'off'}`,
     `--ai-attribution ${now.aiAttribution || 'on'}`,
+    ...(roles ? [`--roles ${formatRoles(roles)}`] : []),
     `--target ${record.targets.join(',')}`,
   ].join(' '));
   say('Show the new plan and ask the user to accept its id before applying it.');
@@ -652,6 +670,11 @@ function printDoctorHeadline(report) {
   if (o.missing?.length) say(`Missing: ${safeLines(o.missing).join(', ')}`);
   if (o.pending?.length) say(`Pending: ${safeLines(o.pending).map((p) => (p === CONSTITUTION_PATH ? `${p} (draft)` : p)).join(', ')}`);
   if (o.action) say(`Next: ${o.action}`);
+  const r = report.roles;
+  if (r?.enabled) {
+    say(`Roles: ${r.ok ? 'ok' : 'broken'} (${formatRoles(r.mapping)})`);
+    for (const line of safeLines([...(r.problems || []), ...(r.warnings || [])])) say(`  ${line}`);
+  }
 }
 
 // What the harness costs in context before the user types anything. Printed ahead of the raw

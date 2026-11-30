@@ -13,6 +13,7 @@ import { createBackup, restoreBackup } from './backups.js';
 import { RETIRED_SKILLS, replaceRetired } from './retired-skills.js';
 import { CONSTITUTION_PATH, constitutionIsDraft } from './constitution-draft.js';
 import { LAYER_IGNORE, TEMPLATE_SOURCE, targetName, templateAssets } from './tools-skeleton.js';
+import { formatRoles, materializeRoles } from './roles-onboarding.js';
 
 const sameSet = (a = [], b = []) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
@@ -103,6 +104,7 @@ function recoveryCommand(plan, planId) {
     `--emoji ${record.emoji || 'on'}`,
     `--gitmoji ${record.gitmoji || (record.emoji === 'off' ? 'off' : 'on')}`,
     `--ai-attribution ${record.aiAttribution || 'on'}`,
+    ...(record.roles ? [`--roles ${formatRoles(record.roles)}`] : []),
     `--target ${record.targets.join(',')}`,
     `--accept-plan ${planId}`,
   ].join(' ');
@@ -253,6 +255,7 @@ export function verifyOnboarding(cwd, plan, planId) {
   if (!plan.policy.targets.every((t) => (manifest?.targets || []).includes(t))) differences.push('manifest targets differ from accepted policy');
   if (!sameSet(replaceRetired(manifest?.skills || []), acceptedSkills(plan))) differences.push('manifest skills differ from accepted policy');
   if (!sameSet(manifest?.agents || [], plan.policy.agents || [])) differences.push('manifest agents differ from accepted policy');
+  if (plan.record.roles && formatRoles(manifest?.roles) !== formatRoles(plan.record.roles)) differences.push('manifest roles differ from accepted plan');
   return differences;
 }
 
@@ -376,6 +379,8 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
       });
     }
     pruneSharedBases({ cwd, skillIds: plan.policy.skills });
+    // rsc-sw F4: the role contracts are governed paths, so the transaction above already holds them.
+    if (plan.record.roles) materializeRoles(cwd);
     writeOnboardingDocuments(cwd, plan, planId, previousPlan?.record || null);
     receipt.provenance.paths = Object.fromEntries((plan.governedPaths || []).map((path) => [
       path,
@@ -394,6 +399,8 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
         && existsSync(targetPaths(t, undefined, cwd).stateFile))],
       skills: [...plan.policy.skills],
       agents: [...(plan.policy.agents || [])],
+      // The accepted plan decides the roles: without them in the record, the key is dropped.
+      roles: plan.record.roles ? { ...plan.record.roles } : undefined,
       onboarding: receipt,
     });
     const differences = verifyOnboarding(cwd, plan, planId);

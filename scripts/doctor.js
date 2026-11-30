@@ -21,6 +21,7 @@ import { projectOptOuts } from '../targets/opt-outs.js';
 import { versionReport } from './lib/versions.js';
 import { CONSTITUTION_PATH, constitutionIsDraft } from './lib/constitution-draft.js';
 import { onboardingReadiness } from './lib/onboarding-apply.js';
+import { rolesDoctor } from './lib/roles-doctor.js';
 
 // Gates the committed manifest says the team disarmed, still armed here. Read through the same
 // partition the installer uses, so a machine-only switch somebody's older rsc wrote into the
@@ -372,8 +373,10 @@ export function doctor({ target, home, cwd }) {
   try { report.onboarding = onboardingReadiness(root); } catch (error) {
     report.onboarding = { status: 'incomplete', missing: ['<onboarding readiness could not be read>'], pending: [], action: String(error?.message || error).slice(0, 200) };
   }
+  // rsc-sw F4 — the three-role flow, when .rsc.json declares it (scripts/lib/roles-doctor.js).
+  report.roles = rolesDoctor({ root, manifest: readProjectManifest(root), installedSkills: report.installed });
   report.healthy = report.hookWired && !report.missing.length && !missingAgents.length && !missingCommands.length
-    && !report.invalidAgentTools.length;
+    && !report.invalidAgentTools.length && report.roles.ok;
   return report;
 }
 

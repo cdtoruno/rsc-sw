@@ -8,6 +8,7 @@ import { loadManifest, skillsForProfile } from './manifest.js';
 import { readManifest } from './manifest-file.js';
 import { replaceRetired } from './retired-skills.js';
 import { managedPathsForInstall } from '../install-apply.js';
+import { ROLE_SKILLS, ROLES_GOVERNED_PATHS, formatRoles, parseRoles } from './roles-onboarding.js';
 
 export const ONBOARDING_SCHEMA_VERSION = 1;
 export const ONBOARDING_VALUES = Object.freeze({
@@ -86,6 +87,8 @@ export function normalizeOnboarding(raw = {}) {
   const aiAttribution = clean(raw.aiAttribution)
     ? oneOf('ai-attribution', clean(raw.aiAttribution).toLowerCase(), ONBOARDING_VALUES.aiAttribution)
     : 'on';
+  // rsc-sw F4: `off` (or absent) adds no key, so a plan without roles is the plan it always was.
+  const roles = parseRoles(raw.roles);
   return {
     schemaVersion,
     technicalLevel,
@@ -96,6 +99,7 @@ export function normalizeOnboarding(raw = {}) {
     emoji,
     gitmoji,
     aiAttribution,
+    ...(roles ? { roles } : {}),
     targets,
   };
 }
@@ -308,7 +312,8 @@ export function buildOnboardingPlan(record, evidence) {
   const inAnyProfile = new Set(catalog.skills.filter((s) => (s.profiles || []).length).map((s) => s.id));
   const declared = replaceRetired(readManifest(evidence.root ?? process.cwd())?.skills ?? [])
     .filter((id) => catalogIds.has(id) && !inAnyProfile.has(id));
-  const skills = [...new Set([...skillsForProfile(catalog, profile), ...detectedSkills, ...declared])].sort();
+  const roleSkills = normalized.roles ? ROLE_SKILLS.filter((id) => catalogIds.has(id)) : [];
+  const skills = [...new Set([...skillsForProfile(catalog, profile), ...detectedSkills, ...declared, ...roleSkills])].sort();
   const baseAgents = practisesSdd;
   const hooks = practisesSdd;
   const agents = baseAgents ? resolveAgentNames(skills, []).sort() : [];
@@ -332,6 +337,8 @@ export function buildOnboardingPlan(record, evidence) {
   // generic "installed → selected" mapping would shadow it and `reassess` would see nothing to watch.
   const decisions = skills.filter((id) => practisesSdd || id !== 'asdd').map((id) => detectedSkills.includes(id)
     ? selected(id, 'skill', `Detected ${id} evidence inside the selected project root.`, 'workspace-evidence')
+    : roleSkills.includes(id)
+    ? selected(id, 'skill', 'Role skill of the three-role flow chosen with --roles.')
     : selected(id, 'skill', needsSdd
       ? (id === 'asdd' && complexitySignals.length
         ? `Included because the accepted work has ${complexitySignals.join(', ')} complexity.`
@@ -385,6 +392,9 @@ export function buildOnboardingPlan(record, evidence) {
   decisions.push(normalized.aiAttribution === 'off'
     ? excluded('ai-attribution', 'convention', 'Commits and pull requests omit the Co-Authored-By trailer the assistant adds; the author is always the person (.rsc/.no-ai-attribution).', 'declared-intent')
     : selected('ai-attribution', 'convention', 'Commits and pull requests keep the Co-Authored-By trailer the assistant adds on its own; the author is always the person.'));
+  decisions.push(normalized.roles
+    ? selected('roles', 'capability', `Three-role flow (--roles ${formatRoles(normalized.roles)}): ${normalized.roles.orquesta} orchestrates, ${normalized.roles.ejecuta} executes, ${normalized.roles.revisa} reviews read-only; the gates run as code with \`rsc-sw roles\`, contracts in .rsc/roles/.`)
+    : excluded('roles', 'capability', 'The three-role flow is off; turn it on with --roles <assistant>:orquesta,<assistant>:ejecuta,<assistant>:revisa.', 'declared-intent'));
   decisions.push(selected('memory', 'capability', 'Local bounded project memory supports continuity without an external account.'));
   decisions.push(selected('harness-documents', 'route', 'The accepted profile and plan are persisted under 02-DOCS/wiki/harness/.'));
   decisions.push(excluded('context7', 'integration', 'External MCP connections require a separate, provider-specific consent flow and are outside this local harness plan.'));
@@ -412,6 +422,7 @@ export function buildOnboardingPlan(record, evidence) {
     '.rsc/.no-context7',
     // The install-time workflow answer (applyWorkflowDecision): the one marker it writes.
     ...(normalized.workflow === 'branches' ? ['.rsc/.no-trunk-open'] : normalized.workflow === 'main' ? ['.rsc/.no-trunk-guard'] : []),
+    ...(normalized.roles ? ROLES_GOVERNED_PATHS : []),
     ...normalized.targets.flatMap((target) => managedPathsForInstall({ skillIds: skills, target, cwd: root, policy, forPlan: true })
       .map((path) => relative(root, path).split(sep).join('/'))),
   ])].sort() : ['.rsc.json', '.rsc/', '02-DOCS/wiki/harness/'];

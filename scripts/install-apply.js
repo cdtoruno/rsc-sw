@@ -244,6 +244,7 @@ export function recordInManifest({ cwd, target, skillIds, agentIds = [], catalog
     gitPermissions: gitPermissions ?? prev.gitPermissions,
     agentModels: prev.agentModels,
     worktreeManager: prev.worktreeManager,
+    roles: prev.roles,
     onboarding: onboarding ?? prev.onboarding,
   });
 }
