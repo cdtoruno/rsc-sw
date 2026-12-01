@@ -10,7 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from './helpers/scratch.js';
 import * as G from '../scripts/lib/roles-gates.js';
-import { contarPruebas, diagnosticosCheck, lineasAnadidas } from '../scripts/lib/roles-precheck.js';
+import * as P from '../scripts/lib/roles-precheck.js';
+const { contarPruebas, lineasAnadidas } = P;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RSC = join(ROOT, 'scripts', 'rsc.js');
@@ -1272,7 +1273,7 @@ test('6l · rutas con U+2028 y U+2029: diff agregado, git show y DIFF_CHECK cons
     // The parsers alone, unquoted and quoted headers included.
     assert.deepEqual(lineasAnadidas(`diff --git a/x b/x\n+++ b/d${sep}e.js\n@@ -0,0 +1 @@\n+uno\n`), [{ archivo: `d${sep}e.js`, linea: 1, texto: 'uno' }], etiqueta);
     assert.deepEqual(lineasAnadidas(`diff --git a/x b/x\n+++ "b/d${sep}e\\tf.js"\t\n@@ -0,0 +1 @@\n+uno\n`), [{ archivo: `d${sep}e\tf.js`, linea: 1, texto: 'uno' }], etiqueta);
-    assert.deepEqual(diagnosticosCheck(`w${sep}s.js:7: trailing whitespace.\n+x \n`), [`w${sep}s.js:7: trailing whitespace.`], etiqueta);
+    assert.deepEqual(P.diagnosticosCheck(`w${sep}s.js:7: trailing whitespace.\n+x \n`), [`w${sep}s.js:7: trailing whitespace.`], etiqueta);
   }
 });
 
