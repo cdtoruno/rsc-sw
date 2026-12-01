@@ -242,14 +242,15 @@ function compuertaRama(root, estado) {
 }
 
 // Tasks and seals written before `ramaExacta` stored Git's branch name after trim(): a task created on
-// `rama\u00a0` says `rama`. Such a record is trusted only while no other local branch trims to its name
-// (read as bytes, never trimmed); a name that trim() would still change cannot come from that reader.
+// `rama\u00a0` says `rama`. Such a record is trusted only while no other local branch's effective short
+// name (what `symbolic-ref --short` recorded: `x`, or `heads/x` next to a tag `x`; read as bytes, never
+// trimmed) trims to it; a name that trim() would still change cannot come from that reader.
 // → null | { error: RSC_ROLES_GIT | RSC_ROLES_BRANCH, mensaje }.
 function ramaAmbigua(root, registro, nombre) {
   if (registro?.ramaExacta === true || nombre === null) return null;
   const rehacer = 'registro anterior a la lectura exacta de la rama; crea la tarea de nuevo';
   if (nombre !== nombre.trim()) return { error: 'RSC_ROLES_BRANCH', mensaje: `rama ${JSON.stringify(nombre)} con espacios recortables en un ${rehacer}` };
-  const r = P.git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads'], { bytes: true });
+  const r = P.git(root, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], { bytes: true });
   if (!r.ok) return { error: 'RSC_ROLES_GIT', mensaje: 'no se pudieron leer las ramas locales (git for-each-ref)' };
   const ramas = [];
   for (let ini = 0; ini < r.out.length;) {
@@ -259,21 +260,39 @@ function ramaAmbigua(root, registro, nombre) {
     ini = corte;
   }
   if (ramas.some((b) => b === null)) return { error: 'RSC_ROLES_GIT', mensaje: 'una rama local no es UTF-8 válido; no se puede descartar una rama homónima' };
-  // Both forms `symbolic-ref --short` may have recorded: `x` and, next to a tag `x`, `heads/x`.
-  const homonima = ramas.filter((b) => b.startsWith('refs/heads/')).map((b) => b.slice('refs/heads/'.length))
-    .find((b) => [b, `heads/${b}`].some((c) => c !== nombre && c.trim() === nombre));
+  const homonima = ramas.find((b) => b !== nombre && b.trim() === nombre);
   if (homonima !== undefined) return { error: 'RSC_ROLES_BRANCH', mensaje: `rama ${JSON.stringify(nombre)} ambigua con la rama local ${JSON.stringify(homonima)} en un ${rehacer}` };
   return null;
 }
 
+// The superprojects `policyRoot` (targets/risk-policy.mjs) climbs to choose the policy, read as bytes.
+// → null when every one keeps its exact name through trim(), or why the policy cannot be trusted.
+function superproyectoInseguro(root) {
+  let actual = root;
+  for (let n = 0; n < 20; n++) {
+    const r = P.git(actual, ['rev-parse', '--show-superproject-working-tree'], { bytes: true });
+    if (!r.ok) return 'no se pudo leer el superproyecto (git rev-parse --show-superproject-working-tree)';
+    const sup = P.lineaGit(r.out);
+    if (sup === null) return 'la raíz de un superproyecto no es UTF-8 válido';
+    if (!sup || sup === actual) return null;
+    if (sup !== sup.trim()) return 'la raíz de un superproyecto acaba o empieza en un carácter que trim() recorta (espacio, CR…)';
+    actual = sup;
+  }
+  return null;
+}
+
 // The same source as `rsc-sw risk` (rsc.js, case 'risk'): the versioned policy of the trunk, merged
-// with the local config, paths resolved from the caller's directory, and the change details.
-async function calcularRiesgo(root, base, rutas, cwd) {
-  // targets/* resolve the root again with trim(): with a root (or the directory the paths are resolved
-  // from) that trim() changes they could read a sibling repository's policy and content. Never consulted.
-  if (root !== root.trim() || (rutas.length && cwd !== cwd.trim())) {
+// with the local config, paths resolved from the caller's directory (`desde`, validated as bytes by
+// `nueva`), and the change details.
+async function calcularRiesgo(root, base, rutas, desde) {
+  // targets/* resolve the root and every superproject again with trim(): with a root, a superproject
+  // (or the directory the paths are resolved from) that trim() changes they could read a sibling
+  // repository's policy and content. Never consulted.
+  if (root !== root.trim() || (rutas.length && desde !== desde.trim())) {
     return { riesgo: 'alto', fuente: 'la raíz o el directorio actual acaba o empieza en un carácter que trim() recorta (espacio, CR…) y rsc-sw risk no la conserva; se elige alto' };
   }
+  const sup = superproyectoInseguro(root);
+  if (sup) return { riesgo: 'alto', fuente: `${sup}; rsc-sw risk podría leer la política de otro repositorio; se elige alto` };
   try {
     const K = await import('./risk.js');
     const S = await import('../../targets/sello.mjs');
@@ -284,7 +303,7 @@ async function calcularRiesgo(root, base, rutas, cwd) {
     let paths;
     let from = null;
     if (rutas.length) {
-      paths = rutas.map((p) => relative(root, resolve(cwd, p)).split('\\').join('/'));
+      paths = rutas.map((p) => relative(root, resolve(desde, p)).split('\\').join('/'));
     } else {
       const c = K.changedPaths(root, base, cfg);
       if (!c.ok) throw new Error(c.message);
@@ -311,6 +330,19 @@ async function nueva(root, pos, fl, { cwd = root } = {}) {
   // A git error is never recorded as a detached HEAD: no task is created.
   const er = P.estadoRama(root);
   if (er.estado === 'error') return fallo('RSC_ROLES_GIT', 'no se pudo leer la rama activa (git symbolic-ref/rev-parse); la tarea no se crea');
+  const rutas = typeof fl.rutas === 'string' ? fl.rutas.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  // `--rutas` is relative to the working directory, taken from Git as bytes (its prefix inside the
+  // repository), never from the string Node made of it: bytes that are not UTF-8 become U+FFFD and
+  // could name a sibling directory. Not representable → no task is created and nothing is read.
+  let desde = root;
+  if (rutas.length) {
+    let propio = false;
+    try { propio = cwd === process.cwd(); } catch { /* working directory gone: `-C` reports it */ }
+    const px = P.git(propio ? null : cwd, ['rev-parse', '--show-prefix'], { bytes: true });
+    const prefijo = px.ok ? P.lineaGit(px.out) : null;
+    if (prefijo === null) return fallo('RSC_ROLES_GIT', 'no se pudo leer el directorio actual dentro del repositorio como UTF-8 válido (git rev-parse --show-prefix); --rutas no se resuelve y la tarea no se crea');
+    desde = resolve(root, prefijo);
+  }
   const dir = contenido(root, tareaDir(root, id));
   mkdirSync(contenido(root, join(rolesDir(root), 'tareas')), { recursive: true });
   // `*` makes .rsc/roles ignore itself: task files never dirty the project tree.
@@ -320,8 +352,7 @@ async function nueva(root, pos, fl, { cwd = root } = {}) {
     if (e.code === 'EEXIST') return fallo('RSC_ROLES_EXISTS', `la tarea ${id} ya existe`);
     throw e;
   }
-  const rutas = typeof fl.rutas === 'string' ? fl.rutas.split(',').map((s) => s.trim()).filter(Boolean) : [];
-  const r = fl.riesgo ? { riesgo: fl.riesgo, fuente: '--riesgo' } : await calcularRiesgo(root, base, rutas, cwd);
+  const r = fl.riesgo ? { riesgo: fl.riesgo, fuente: '--riesgo' } : await calcularRiesgo(root, base, rutas, desde);
   const objetivo = typeof fl.objetivo === 'string' ? fl.objetivo : '';
   const estado = {
     version: 1,

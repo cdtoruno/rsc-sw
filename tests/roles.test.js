@@ -1570,6 +1570,67 @@ test('2g · R1-RAIZ-RIESGO-AUTOMATICO: sin --riesgo, una raíz con espacio o CR 
     assert.equal(llamadas(propio).length, 0, etiqueta);
     assert.equal(existsSync(join(hermano, '.rsc', 'roles')), false, etiqueta);
   }
+  // R2-RIESGO-SUPERPROYECTO: a submodule with a clean name whose superproject `repo ` / `repo\r` (the
+  // only policy with tier 2 for src/orders.js) has a sibling `repo` that trim() would pick instead.
+  const submodulo = (sup) => {
+    const mod = crear(join(sup, 'mod'), []);
+    g(sup, 'update-index', '--add', '--cacheinfo', `160000,${g(mod, 'rev-parse', 'HEAD')},mod`);
+    g(sup, 'commit', '-q', '-m', 'submódulo');
+    return mod;
+  };
+  for (const [nombre, etiqueta] of [['repo ', 'espacio'], ['repo\r', 'CR']]) {
+    const padre = mkdtempSync(join(tmpdir(), 'roles hermanos '));
+    const hermano = crear(join(padre, 'repo'), []);
+    const propio = crear(join(padre, nombre), [{ class: 'pedidos', tier: 2, path: '^src/orders\\.js$' }]);
+    const mod = submodulo(propio);
+    const sup = execFileSync('git', ['-C', mod, 'rev-parse', '--show-superproject-working-tree'], { encoding: 'utf8' });
+    assert.ok(sup.endsWith(`${nombre}\n`), `${etiqueta}: Git names the exact superproject (${JSON.stringify(sup)})`);
+    const n = roles(mod, ['nueva', 't1', '--rutas', 'src/orders.js']);
+    assert.equal(n.code, 0, `${etiqueta}: ${n.all}`);
+    const e = estadoDe(mod, 't1');
+    assert.equal(e.riesgo, 'alto', `${etiqueta} (submódulo): ${e.riesgoFuente}`);
+    assert.match(e.riesgoFuente, /superproyecto/, etiqueta);
+    escribir(mod, 't1', 'encargo-r1.md', 'x');
+    const x = roles(mod, ['ejecutar', 't1', '--ronda', '1']);
+    assert.equal(x.code, 2, `${etiqueta} (submódulo): ${x.all}`);
+    assert.match(x.err, /RSC_ROLES_PLAN_REQUIRED/, etiqueta);
+    assert.equal(llamadas(mod).length, 0, etiqueta);
+    assert.equal(existsSync(join(hermano, '.rsc', 'roles')), false, etiqueta);
+    // A superproject whose name survives trim() still decides with its own policy.
+    const limpio = roles(submodulo(hermano), ['nueva', 't1', '--rutas', 'src/orders.js']);
+    assert.equal(limpio.code, 0, limpio.all);
+    assert.match(limpio.out, /riesgo normal \(rsc-sw risk: nivel/, etiqueta);
+  }
+});
+
+test('2h · R2-RIESGO-CWD-NO-UTF8: --rutas desde un subdirectorio no UTF-8 da RSC_ROLES_GIT sin crear la tarea', () => {
+  if (process.platform === 'win32' || process.platform === 'darwin') return; // a directory name with byte 0xff needs a byte-preserving filesystem
+  // Node shows the subdirectory `d\xff` as `d\ufffd`, the exact name of a sibling with another app.js.
+  const dir = repo();
+  const hermano = join(dir, 'd\ufffd');
+  mkdirSync(hermano);
+  writeFileSync(join(hermano, 'app.js'), 'module.exports = 1;\n');
+  const env = {
+    ...process.env, DIR: dir, NODO: process.execPath, RSC, FAKE_LOG: logOf(dir),
+    RSC_ROLES_EXECUTOR_CMD: JSON.stringify([process.execPath, FAKE_CLAUDE]), RSC_ROLES_REVIEWER_CMD: JSON.stringify([process.execPath, FAKE_CODEX]),
+  };
+  delete env.NODE_TEST_CONTEXT;
+  const guion = [
+    'set -e',
+    'd="$(printf "%s/d\\377" "$DIR")"',
+    'mkdir "$d" && printf "module.exports = 2;\\n" > "$d/app.js" && cd "$d"',
+    'exec "$NODO" "$RSC" roles nueva t1 --rutas app.js',
+  ].join('\n');
+  const r = spawnSync('/bin/sh', ['-c', guion], { env, encoding: 'utf8' });
+  assert.equal(r.status, 2, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /^RSC_ROLES_GIT .*--show-prefix/m);
+  assert.equal(existsSync(Buffer.concat([Buffer.from(join(dir, 'd')), Buffer.from([0xff]), Buffer.from('/app.js')])), true, 'the non-UTF-8 directory was really created');
+  assert.equal(existsSync(tarea(dir, 't1')), false, 'no task is created');
+  assert.equal(readFileSync(join(hermano, 'app.js'), 'utf8'), 'module.exports = 1;\n');
+  // From the representable sibling the same paths resolve from its validated prefix.
+  const ok = roles(dir, ['nueva', 't2', '--rutas', 'app.js'], {}, { cwd: hermano });
+  assert.equal(ok.code, 0, ok.all);
+  assert.match(ok.out, /riesgo (normal|alto) \(rsc-sw risk: nivel \d \(rutas previstas/);
 });
 
 // Rewrites a task and its round-1 code seal as 0cef050 wrote them: the branch name trimmed and no
@@ -1646,6 +1707,23 @@ test('7g · R1-RAMA-REGISTROS-HISTORICOS: una tarea y un sello sin ramaExacta cr
   assert.equal(roles(dir, ['nueva', 't2', '--riesgo', 'normal']).code, 0);
   assert.equal(estadoDe(dir, 't2').ramaExacta, true);
   assert.equal(JSON.parse(leer(listo(), 't1', 'estado.json')).ramaExacta, true);
+  // Git's effective short names, never a synthetic `heads/` form: with no tag `x`, the branch `x\u00a0`
+  // is short-named `x\u00a0`, so a historical record on the branch `heads/x` has no homonym.
+  const hx = repo();
+  g(hx, 'checkout', '-q', '-b', 'heads/x');
+  assert.equal(roles(hx, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+  commit(hx, { 'src/app.js': 'module.exports = 2;\n' });
+  assert.equal(roles(hx, ['precheck', 't1', '--ronda', '1', '--skip-tests']).code, 0);
+  assert.equal(roles(hx, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() }).code, 0);
+  historica(hx, 't1', 'heads/x');
+  g(hx, 'branch', 'x\u00a0');
+  assert.equal(g(hx, 'tag', '-l', 'x'), '', 'no tag x');
+  const vx = roles(hx, ['verificar-sello', 't1']);
+  assert.equal(vx.code, 0, vx.all);
+  assert.equal(JSON.parse(roles(hx, ['estado', 't1', '--json']).out).puede_publicar, true);
+  const px = roles(hx, ['plan', 't1', '--ronda', '1'], { FAKE_EXEC: 'none' });
+  assert.equal(px.code, 0, px.all);
+  assert.equal(llamadas(hx, 'ejecutor').length, 1, 'plan reaches the Executor');
 });
 
 test('6n · R1-TEMPORAL-PROPIEDAD: un temporal ajeno con el mismo nombre nunca se borra; un fallo propio solo retira el suyo', () => {
@@ -1694,16 +1772,24 @@ test('6o · R1-PRECHECK-FALLO-INICIAL: si fallan el estado.json inicial y el bor
   const victima = join(mkdtempSync(join(tmpdir(), 'roles victima ')), 'victima');
   writeFileSync(victima, 'intacta\n');
   rmSync(marca);
-  symlinkSync(victima, marca);
-  for (const args of [['revisar', 't1', '--ronda', '1'], ['precheck', 't1', '--ronda', '1', '--skip-tests']]) {
-    const x = roles(dir, args, { FAKE_REVIEW: informe() });
-    assert.equal(x.code, 2, `${args[0]}: ${x.all}`);
-    assert.match(x.err, /RSC_ROLES_PATH_ESCAPE/, args[0]);
-    assert.equal(lstatSync(marca).isSymbolicLink(), true, args[0]);
+  // Windows without the right to create links (EPERM/EACCES) skips only this sub-block; elsewhere a
+  // failure to link is an error.
+  let enlazada = true;
+  try { symlinkSync(victima, marca); } catch (e) {
+    if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(e.code)) throw e;
+    enlazada = false;
   }
-  assert.equal(readFileSync(victima, 'utf8'), 'intacta\n');
-  assert.equal(llamadas(dir, 'revisor').length, 0);
-  rmSync(marca);
+  if (enlazada) {
+    for (const args of [['revisar', 't1', '--ronda', '1'], ['precheck', 't1', '--ronda', '1', '--skip-tests']]) {
+      const x = roles(dir, args, { FAKE_REVIEW: informe() });
+      assert.equal(x.code, 2, `${args[0]}: ${x.all}`);
+      assert.match(x.err, /RSC_ROLES_PATH_ESCAPE/, args[0]);
+      assert.equal(lstatSync(marca).isSymbolicLink(), true, args[0]);
+    }
+    assert.equal(readFileSync(victima, 'utf8'), 'intacta\n');
+    assert.equal(llamadas(dir, 'revisor').length, 0);
+    rmSync(marca);
+  }
   writeFileSync(marca, 'x\n');
   assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() }).code, 2);
   assert.equal(roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests']).code, 0);
