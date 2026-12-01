@@ -12,14 +12,29 @@ import { firmar, ramaAsignada, sha256 } from './roles-gates.js';
 const EXCLUDE_ROLES = ':(exclude).rsc/roles';
 const BUF = 256 * 1024 * 1024;
 
-export function git(root, args, { input } = {}) {
-  const r = spawnSync('git', ['-C', root, '-c', 'core.quotePath=false', ...args], {
-    encoding: 'utf8', maxBuffer: BUF, windowsHide: true, input,
+// `bytes`: stdout as a Buffer, never decoded. `root === null`: no `-C`, Git runs in the process's
+// real working directory (its bytes, not the string Node made of them).
+export function git(root, args, { input, bytes = false } = {}) {
+  const r = spawnSync('git', [...(root === null ? [] : ['-C', root]), '-c', 'core.quotePath=false', ...args], {
+    ...(bytes ? {} : { encoding: 'utf8' }), maxBuffer: BUF, windowsHide: true, input,
   });
   return {
-    ok: !r.error && r.status === 0, out: r.stdout || '', err: r.stderr || '', code: r.status,
+    ok: !r.error && r.status === 0, out: r.stdout || (bytes ? Buffer.alloc(0) : ''), err: String(r.stderr || ''), code: r.status,
     signal: r.signal ?? null, error: r.error ? (r.error.code || 'ERROR') : null,
   };
+}
+
+// A one-line answer of Git, read as bytes: only its terminator is removed (LF; CRLF or LF on Windows),
+// never trim(), since a trailing space, CR or U+00A0 belongs to the name. Bytes that are not valid UTF-8
+// give null: a lossy decoding (U+FFFD) could name another directory or branch.
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+export function lineaGit(buf, plataforma = process.platform) {
+  let fin = buf.length;
+  if (fin && buf[fin - 1] === 0x0a) {
+    fin--;
+    if (plataforma === 'win32' && fin && buf[fin - 1] === 0x0d) fin--;
+  }
+  try { return UTF8.decode(buf.subarray(0, fin)); } catch { return null; }
 }
 
 export const headDe = (root) => {
@@ -29,10 +44,10 @@ export const headDe = (root) => {
 
 // → { estado: 'rama', nombre } | { estado: 'detached', nombre: null } | { estado: 'error' }.
 // `symbolic-ref --quiet` exits 1, silently, only on a detached HEAD; anything else is an error, never
-// a detached HEAD.
+// a detached HEAD. The name is Git's exact one (lineaGit): empty or not valid UTF-8 is an error.
 export function estadoRama(root) {
-  const s = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
-  if (s.ok) { const nombre = s.out.trim(); return nombre ? { estado: 'rama', nombre } : { estado: 'error' }; }
+  const s = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { bytes: true });
+  if (s.ok) { const nombre = lineaGit(s.out); return nombre ? { estado: 'rama', nombre } : { estado: 'error' }; }
   if (s.error || s.signal || s.code !== 1) return { estado: 'error' };
   const h = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD']);
   return h.ok ? { estado: 'detached', nombre: null } : { estado: 'error' };

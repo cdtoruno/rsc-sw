@@ -3,7 +3,7 @@
 // Nothing here spawns a process; roles.js does the I/O. Spec: roles/README.md.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { linkSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 
 export const MAX_ROUNDS = 3;
 export const VEREDICTOS = ['APTO', 'NO_APTO', 'INCONCLUSO'];
@@ -142,12 +142,13 @@ function leerDueno(lockPath) {
 // atomic: nobody ever reads a half-written lock, and a link never replaces an existing lock. Only a
 // lock whose PID is confirmed dead is recovered, under the `.recover` mutex and after a re-read; a
 // lock that vanished is never deleted (whoever holds it now is alive), and an unreadable one is kept.
+// A `.recover` that is a symlink (dangling or not) throws RSC_ROLES_PATH_ESCAPE: never followed nor removed.
 // → { ok: true, release } | { ok: false, owner, recuperando? }.
 export function adquirirLock(lockPath, info = {}) {
   const token = randomBytes(8).toString('hex');
   const body = JSON.stringify({ pid: process.pid, token, desde: new Date().toISOString(), ...info });
   const tmp = `${lockPath}.${process.pid}.${token}`;
-  writeFileSync(tmp, body, { mode: 0o600 });
+  writeFileSync(tmp, body, { flag: 'wx', mode: 0o600 });
   const enlazar = () => { try { linkSync(tmp, lockPath); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
   const tomado = () => ({ ok: true, release: () => liberarLock(lockPath, token) });
   const ocupado = () => ({ ok: false, owner: leerDueno(lockPath).owner });
@@ -157,6 +158,9 @@ export function adquirirLock(lockPath, info = {}) {
     if (d.estado === 'ausente') return enlazar() ? tomado() : ocupado();
     if (d.estado !== 'muerto') return { ok: false, owner: d.owner };
     const mutex = `${lockPath}.recover`;
+    let enlace = false;
+    try { enlace = lstatSync(mutex).isSymbolicLink(); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (enlace) throw Object.assign(new Error(`${mutex}: el mutex de recuperación es un enlace simbólico`), { code: 'RSC_ROLES_PATH_ESCAPE' });
     try { writeFileSync(mutex, `${process.pid}\n`, { flag: 'wx', mode: 0o600 }); } catch (e) {
       if (e.code === 'EEXIST') return { ok: false, owner: d.owner, recuperando: true };
       throw e;
