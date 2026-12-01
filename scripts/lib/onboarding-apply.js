@@ -340,7 +340,11 @@ export async function applyAcceptedOnboarding({ cwd = process.cwd(), plan, planI
       .map((path) => relative(cwd, path).split(sep).join('/')),
   ])];
   assertManagedPathsStayInsideRoot(cwd, transactionPaths);
-  if (plan.record.roles) assertRolesTargets(cwd);
+  // rsc-sw F4: roles paths in the transaction, from the new plan OR the previous receipt (turning roles
+  // off too), are checked before the backup: a linked one would be snapshotted as missing and deleted
+  // by a rollback.
+  const rolesPaths = transactionPaths.filter((path) => path.startsWith('.rsc/roles/'));
+  if (plan.record.roles || rolesPaths.length) assertRolesTargets(cwd, rolesPaths);
   const snapshotPaths = transactionPaths.filter((path) => path !== '.rsc/backups/');
   const transaction = createBackup({
     cwd, operation: 'onboarding-transaction', target: plan.policy.targets.join('-'),

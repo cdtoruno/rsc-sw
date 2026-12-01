@@ -69,9 +69,14 @@ export function fotoArbol(root) {
 
 export const mismaFoto = (a, b) => a.ok && b.ok && a.head === b.head && a.rama === b.rama && a.status === b.status && a.diff === b.diff;
 
+// Git's C-style quoting of a path (quote_c_style): with core.quotePath=false only these escapes and
+// octal control bytes appear.
+const ESCAPES = { a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '"': '"', '\\': '\\' };
+const desescapar = (s) => s.replace(/\\([0-3][0-7]{2}|[abfnrtv"\\])/g, (_, c) => (c.length === 3 ? String.fromCharCode(parseInt(c, 8)) : ESCAPES[c]));
+
 // Added lines of a unified diff, with their path and line number in the new file. The patch must use
 // the a/ b/ prefixes the callers force; any other `+++` header throws RSC_ROLES_PATCH_FORMAT instead
-// of silently skipping the file.
+// of silently skipping the file. Git may end the header with a delimiting tab, quoted or not.
 export function lineasAnadidas(diff) {
   const out = [];
   let cur = null;
@@ -81,9 +86,8 @@ export function lineasAnadidas(diff) {
     if (line.startsWith('diff --git ')) { header = true; cur = null; continue; }
     if (header) {
       if (line.startsWith('+++ ')) {
-        const q = /^\+\+\+ "b\/((?:[^"\\]|\\.)*)"$/.exec(line);
-        const m = q ? [null, q[1].replace(/\\([tn"\\])/g, (_, c) => ({ t: '\t', n: '\n', '"': '"', '\\': '\\' })[c])]
-          : /^\+\+\+ b\/(.+?)\t?$/.exec(line);
+        const q = /^\+\+\+ "b\/((?:[^"\\]|\\.)*)"\t?$/.exec(line);
+        const m = q ? [null, desescapar(q[1])] : /^\+\+\+ b\/(.+?)\t?$/.exec(line);
         if (!m && line !== '+++ /dev/null') throw Object.assign(new Error('cabecera +++ no reconocida en el parche'), { code: 'RSC_ROLES_PATCH_FORMAT' });
         cur = m ? m[1] : null;
       }
@@ -265,6 +269,10 @@ function unicos(lista) {
 
 // → { informe } or { error, mensaje } (operational: exit 2).
 export function precheck(root, estado, { ronda, testCmd, skipTests } = {}) {
+  // An unconfirmed assignment (an older task's `rama: null`) is an operational error, before any scan
+  // or test run; a mismatch between two known branches stays an ordinary RAMA blocker below.
+  const asignada = ramaAsignada(estado);
+  if (!asignada.ok) return { error: 'RSC_ROLES_BRANCH', mensaje: 'rama asignada sin confirmar (rama null sin HEAD separado confirmado); crea la tarea de nuevo' };
   const head = headDe(root);
   if (!head) return { error: 'RSC_ROLES_GIT', mensaje: 'el repositorio no tiene HEAD' };
   if (!estado.base) return { error: 'RSC_ROLES_GIT', mensaje: 'la tarea no tiene base' };
@@ -281,9 +289,7 @@ export function precheck(root, estado, { ronda, testCmd, skipTests } = {}) {
   const er = estadoRama(root);
   if (er.estado === 'error') return { error: 'RSC_ROLES_GIT', mensaje: 'no se pudo leer la rama activa' };
   const rama = er.estado === 'rama' ? er.nombre : null;
-  const asignada = ramaAsignada(estado);
-  if (!asignada.ok) bloqueantes.push({ regla: 'RAMA', mensaje: 'rama asignada sin confirmar (rama null sin HEAD separado confirmado); crea la tarea de nuevo' });
-  else if (rama !== asignada.nombre) bloqueantes.push({ regla: 'RAMA', mensaje: `rama actual ${rama || '(detached)'}, asignada ${asignada.nombre ?? '(detached)'}` });
+  if (rama !== asignada.nombre) bloqueantes.push({ regla: 'RAMA', mensaje: `rama actual ${rama || '(detached)'}, asignada ${asignada.nombre ?? '(detached)'}` });
 
   const nombres = git(root, ['diff', '--name-only', '-z', '--no-renames', mb, 'HEAD']);
   if (!nombres.ok) return fallaGit('diff --name-only');

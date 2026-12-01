@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from './helpers/scratch.js';
@@ -317,6 +317,50 @@ test('roles 12: a symlink on any governed roles path is refused (RSC_ROOT_AMBIGU
   const ok = fresh();
   assert.equal(accept(ok).status, 0);
   assert.deepEqual(readdirSync(join(ok, '.rsc', 'roles', 'contratos')).sort(), ['ejecutor.md', 'revisor.toml']);
+});
+
+test('roles 14: turning roles off with a linked contract of the previous receipt fails before the backup and keeps the link', () => {
+  if (process.platform === 'win32') return;
+  const outside = mkdtempSync(join(tmpdir(), 'roles outside off '));
+  const backups = (cwd) => (existsSync(join(cwd, '.rsc', 'backups')) ? readdirSync(join(cwd, '.rsc', 'backups')).sort() : []);
+  const refused = (cwd, link, victim, kind, label) => {
+    const before = backups(cwd);
+    const r = accept(cwd, BASE);
+    assert.notEqual(r.status, 0, `${label} (${kind})`);
+    assert.match(r.stderr, /RSC_ROOT_AMBIGUOUS/, `${label} (${kind}): ${r.stderr}`);
+    assert.deepEqual(backups(cwd), before, `${label} (${kind}): no backup was created`);
+    assert.ok(lstatSync(link).isSymbolicLink(), `${label} (${kind}): the link itself is kept`);
+    assert.equal(readlinkSync(link), victim, `${label} (${kind})`);
+    if (kind === 'file') assert.equal(readFileSync(victim, 'utf8'), 'victim\n');
+    else assert.equal(existsSync(victim), false);
+  };
+  for (const kind of ['file', 'dangling']) {
+    // The previous receipt governs the four files; one of them is now a link.
+    const cwd = fresh();
+    assert.equal(accept(cwd).status, 0);
+    const link = join(cwd, '.rsc', 'roles', 'contratos', 'ejecutor.md');
+    const victim = join(outside, `${kind} ejecutor.md`);
+    if (kind === 'file') writeFileSync(victim, 'victim\n');
+    rmSync(link);
+    symlinkSync(victim, link);
+    refused(cwd, link, victim, kind, 'contract file');
+    // An older receipt that governed `.rsc/roles/contratos/` as a directory: a link inside it.
+    const old = fresh();
+    assert.equal(accept(old).status, 0);
+    const manifest = readManifest(old);
+    const governed = manifest.onboarding.plan.governedPaths.filter((path) => !path.startsWith('.rsc/roles/contratos/'));
+    writeManifest(old, { ...manifest, onboarding: { ...manifest.onboarding, plan: { ...manifest.onboarding.plan, governedPaths: [...governed, '.rsc/roles/contratos/'] } } });
+    const inner = join(old, '.rsc', 'roles', 'contratos', 'extra.md');
+    const innerVictim = join(outside, `${kind} extra.md`);
+    if (kind === 'file') writeFileSync(innerVictim, 'victim\n');
+    symlinkSync(innerVictim, inner);
+    refused(old, inner, innerVictim, kind, 'contratos/ directory');
+  }
+  // Without links, turning roles off is accepted.
+  const clean = fresh();
+  assert.equal(accept(clean).status, 0);
+  const off = accept(clean, BASE);
+  assert.equal(off.status, 0, off.stdout + off.stderr);
 });
 
 test('roles 13: doctor publishes only the numeric version, never other --version output', () => {

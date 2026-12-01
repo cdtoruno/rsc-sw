@@ -5,7 +5,7 @@
 // by the onboarding transaction and digested in its receipt). Spec: roles/README.md (D6: per project).
 
 import { randomBytes } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,15 +55,27 @@ export function parseRoles(value) {
 /** The flag value for a mapping, always in the order orquesta, ejecuta, revisa; `off` for none. */
 export const formatRoles = (mapping) => (mapping ? ROLE_NAMES.map((role) => `${mapping[role]}:${role}`).join(',') : 'off');
 
+// No symlink (dangling too) anywhere inside a directory a previous receipt governed as a whole.
+function assertNoLinkInside(dir, rel) {
+  for (const name of readdirSync(dir)) {
+    const stat = lstatSync(join(dir, name));
+    if (stat.isSymbolicLink()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path goes through a symlink: ${rel}${name}`);
+    if (stat.isDirectory()) assertNoLinkInside(join(dir, name), `${rel}${name}/`);
+  }
+}
+
 /**
  * Refuses any symlink (dangling too) on the way to a governed roles path, an ancestor that is not a
  * directory and a target that is not a regular file. Walked with lstat from the real project root.
+ * `extra` adds the roles paths of a previous receipt (a `…/` entry is a directory governed whole, as
+ * `.rsc/roles/contratos/` once was): they are snapshotted and rolled back by the same transaction.
  * Throws `RSC_ROOT_AMBIGUOUS: …`, like the other managed-path checks of the onboarding.
  */
-export function assertRolesTargets(cwd) {
+export function assertRolesTargets(cwd, extra = []) {
   const root = realpathSync(cwd);
-  for (const rel of ROLES_GOVERNED_PATHS) {
-    const parts = rel.split('/');
+  for (const rel of new Set([...ROLES_GOVERNED_PATHS, ...extra])) {
+    const isDir = rel.endsWith('/');
+    const parts = rel.replace(/\/$/, '').split('/');
     let cursor = root;
     for (let i = 0; i < parts.length; i++) {
       cursor = join(cursor, parts[i]);
@@ -75,7 +87,10 @@ export function assertRolesTargets(cwd) {
       if (stat.isSymbolicLink()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path goes through a symlink: ${parts.slice(0, i + 1).join('/')}`);
       const last = i === parts.length - 1;
       if (!last && !stat.isDirectory()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path has a non-directory ancestor: ${parts.slice(0, i + 1).join('/')}`);
-      if (last && !stat.isFile()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path is not a regular file: ${rel}`);
+      if (last && isDir) {
+        if (!stat.isDirectory()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path is not a directory: ${rel}`);
+        assertNoLinkInside(cursor, rel);
+      } else if (last && !stat.isFile()) throw new Error(`RSC_ROOT_AMBIGUOUS: roles path is not a regular file: ${rel}`);
     }
   }
 }
