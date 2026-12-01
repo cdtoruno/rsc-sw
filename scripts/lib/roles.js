@@ -7,7 +7,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,16 +96,27 @@ function archivoTarea(root, dir, nombre) {
 const escribir = (root, p, data) => writeFileSync(contenido(root, p), data);
 // A JSON file (estado.json above all) is published whole or not at all: written to an exclusive 0600
 // temp file in the same checked directory, then renamed over the target. A failed write or rename
-// keeps the previous version intact and leaves no temp file. `.tmp-…`: the leading dot keeps it out of
-// the task-file names (archivoTarea).
+// keeps the previous version intact and leaves no temp file of its own. `.tmp-…`: the leading dot keeps
+// it out of the task-file names (archivoTarea). Only a temp file this call created is ever removed: a
+// name that already exists (EEXIST) belongs to someone else, is kept byte for byte and another random
+// name is tried; after three collisions the error is returned.
 function escribirJson(root, p, v) {
   const destino = contenido(root, p);
-  const tmp = contenido(root, join(dirname(destino), `.tmp-${randomBytes(6).toString('hex')}-${basename(destino)}`));
+  const datos = `${JSON.stringify(v, null, 2)}\n`;
+  let tmp;
+  let fd;
+  for (let intento = 1; fd === undefined; intento++) {
+    tmp = contenido(root, join(dirname(destino), `.tmp-${randomBytes(6).toString('hex')}-${basename(destino)}`));
+    try { fd = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600); } catch (e) {
+      if (e.code === 'EEXIST' && intento < 3) continue;
+      throw e;
+    }
+  }
   try {
-    writeFileSync(tmp, `${JSON.stringify(v, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+    try { writeFileSync(fd, datos); } finally { closeSync(fd); }
     renameSync(tmp, destino);
   } catch (e) {
-    try { unlinkSync(tmp); } catch { /* never created or already gone */ }
+    try { unlinkSync(tmp); } catch { /* already gone */ }
     throw e;
   }
 }
@@ -206,11 +217,12 @@ function conLock(root, info, fn) {
 // Every writing phase (plan, ejecutar, precheck, revisar): `abrir` validates the arguments and reads
 // estado.json, the round and its gates once outside the lock (fast failures, the owner's round) and
 // again under it; only that second reading is used, since another writer may have changed estado.json
-// in between. `abrir` runs no Git command. → { code } | { estado, n, ... }.
-function fase(root, nombre, abrir, cuerpo) {
+// in between. `abrir` runs no Git command. → { code } | { estado, n, ... }. The lock names the round only
+// when `--ronda` fixed it: a default round is resolved again under the lock and may change meanwhile.
+function fase(root, nombre, fl, abrir, cuerpo) {
   const t0 = abrir();
   if (t0.code) return t0.code;
-  return conLock(root, { tarea: t0.estado.id, ronda: t0.n, fase: nombre }, () => {
+  return conLock(root, { tarea: t0.estado.id, ...(fl.ronda !== undefined ? { ronda: t0.n } : {}), fase: nombre }, () => {
     const t = abrir();
     return t.code ? t.code : cuerpo(t);
   });
@@ -225,12 +237,43 @@ function compuertaRama(root, estado) {
   if (!asignada.ok) return fallo('RSC_ROLES_BRANCH', 'rama asignada sin confirmar: la tarea guarda rama null sin HEAD separado confirmado (versión anterior o error de git); crea la tarea de nuevo');
   const activa = r.estado === 'rama' ? r.nombre : null;
   if (activa !== asignada.nombre) return fallo('RSC_ROLES_BRANCH', `rama activa ${activa ?? '(detached)'}, asignada ${asignada.nombre ?? '(detached)'}`);
-  return 0;
+  const amb = ramaAmbigua(root, estado, asignada.nombre);
+  return amb ? fallo(amb.error, amb.mensaje) : 0;
+}
+
+// Tasks and seals written before `ramaExacta` stored Git's branch name after trim(): a task created on
+// `rama\u00a0` says `rama`. Such a record is trusted only while no other local branch trims to its name
+// (read as bytes, never trimmed); a name that trim() would still change cannot come from that reader.
+// → null | { error: RSC_ROLES_GIT | RSC_ROLES_BRANCH, mensaje }.
+function ramaAmbigua(root, registro, nombre) {
+  if (registro?.ramaExacta === true || nombre === null) return null;
+  const rehacer = 'registro anterior a la lectura exacta de la rama; crea la tarea de nuevo';
+  if (nombre !== nombre.trim()) return { error: 'RSC_ROLES_BRANCH', mensaje: `rama ${JSON.stringify(nombre)} con espacios recortables en un ${rehacer}` };
+  const r = P.git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads'], { bytes: true });
+  if (!r.ok) return { error: 'RSC_ROLES_GIT', mensaje: 'no se pudieron leer las ramas locales (git for-each-ref)' };
+  const ramas = [];
+  for (let ini = 0; ini < r.out.length;) {
+    const fin = r.out.indexOf(0x0a, ini);
+    const corte = fin === -1 ? r.out.length : fin + 1;
+    ramas.push(P.lineaGit(r.out.subarray(ini, corte)));
+    ini = corte;
+  }
+  if (ramas.some((b) => b === null)) return { error: 'RSC_ROLES_GIT', mensaje: 'una rama local no es UTF-8 válido; no se puede descartar una rama homónima' };
+  // Both forms `symbolic-ref --short` may have recorded: `x` and, next to a tag `x`, `heads/x`.
+  const homonima = ramas.filter((b) => b.startsWith('refs/heads/')).map((b) => b.slice('refs/heads/'.length))
+    .find((b) => [b, `heads/${b}`].some((c) => c !== nombre && c.trim() === nombre));
+  if (homonima !== undefined) return { error: 'RSC_ROLES_BRANCH', mensaje: `rama ${JSON.stringify(nombre)} ambigua con la rama local ${JSON.stringify(homonima)} en un ${rehacer}` };
+  return null;
 }
 
 // The same source as `rsc-sw risk` (rsc.js, case 'risk'): the versioned policy of the trunk, merged
 // with the local config, paths resolved from the caller's directory, and the change details.
 async function calcularRiesgo(root, base, rutas, cwd) {
+  // targets/* resolve the root again with trim(): with a root (or the directory the paths are resolved
+  // from) that trim() changes they could read a sibling repository's policy and content. Never consulted.
+  if (root !== root.trim() || (rutas.length && cwd !== cwd.trim())) {
+    return { riesgo: 'alto', fuente: 'la raíz o el directorio actual acaba o empieza en un carácter que trim() recorta (espacio, CR…) y rsc-sw risk no la conserva; se elige alto' };
+  }
   try {
     const K = await import('./risk.js');
     const S = await import('../../targets/sello.mjs');
@@ -287,6 +330,8 @@ async function nueva(root, pos, fl, { cwd = root } = {}) {
     rama: er.estado === 'rama' ? er.nombre : null,
     // 'rama' | 'detached', as git confirmed it: what makes `rama: null` a real detached HEAD.
     ramaEstado: er.estado,
+    // Read with Git's exact name (lineaGit): older tasks trimmed it (ramaAmbigua).
+    ramaExacta: true,
     base,
     riesgo: r.riesgo,
     riesgoFuente: r.fuente,
@@ -342,7 +387,7 @@ function plan(root, pos, fl) {
     if (!p) return { code: fallo('RSC_ROLES_USAGE', '--modelo o --esfuerzo inválidos') };
     return { ...t, n: r.n, p };
   };
-  return fase(root, 'plan', abrir, ({ dir, estado, n, p }) => {
+  return fase(root, 'plan', fl, abrir, ({ dir, estado, n, p }) => {
     const encargoPlan = archivoTarea(root, dir, `encargo-plan-r${n}.md`);
     const encargo = readFileSync(existsSync(encargoPlan) ? encargoPlan : archivoTarea(root, dir, 'plan.md'), 'utf8');
     const rc = compuertaRama(root, estado);
@@ -416,7 +461,7 @@ function ejecutar(root, pos, fl) {
     if (!p) return { code: fallo('RSC_ROLES_USAGE', '--modelo o --esfuerzo inválidos') };
     return { ...t, n, p, encargoF };
   };
-  return fase(root, 'ejecutar', abrir, ({ dir, estado, n, p, encargoF }) => {
+  return fase(root, 'ejecutar', fl, abrir, ({ dir, estado, n, p, encargoF }) => {
     const encargo = readFileSync(encargoF, 'utf8');
     const rc = compuertaRama(root, estado);
     if (rc) return rc;
@@ -456,21 +501,24 @@ function precheckCmd(root, pos, fl) {
     if (r.code) return r;
     const n = r.n;
     if (t.estado.rondas.codigo[n]?.revisada) return { code: fallo('RSC_ROLES_ROUND_DONE', `la ronda ${n} ya fue revisada; su precheck sellado no se reescribe`) };
-    // Checked before anything runs: a linked report is refused, never followed nor removed.
-    return { ...t, n, preF: archivoTarea(root, t.dir, `precheck-r${n}.json`) };
+    // Checked before anything runs: a linked report or mark is refused, never followed nor removed.
+    return { ...t, n, preF: archivoTarea(root, t.dir, `precheck-r${n}.json`), marcaF: archivoTarea(root, t.dir, `precheck-r${n}.pendiente`) };
   };
   // Under the writer lock, like every phase that writes estado.json: a concurrent plan or precheck
   // can neither be overwritten by this one nor replace its attempt or report.
-  return fase(root, 'precheck', abrir, ({ dir, estado, n, preF }) => {
+  return fase(root, 'precheck', fl, abrir, ({ dir, estado, n, preF, marcaF }) => {
     // An open round (sealed ones were refused above): a precheck that does not finish, or whose report
-    // cannot be published, leaves no earlier green report alive for `revisar`. The attempt is recorded
-    // as pending in estado.json BEFORE anything runs and linked to its report only once published, so
-    // `revisar` refuses an earlier report even if it could not be removed (the removal is best-effort).
+    // cannot be published, leaves no earlier green report alive for `revisar`. First a mark file
+    // (precheck-rN.pendiente), then the attempt as pending in estado.json, both BEFORE anything runs;
+    // the report is linked only once published and the mark removed only after the final estado.json.
+    // `revisar` refuses while the mark exists or the link differs, even if estado.json could not be
+    // written and the earlier report could not be removed (that removal is best-effort).
     const estF = join(dir, 'estado.json');
     const invalidar = () => { try { rmSync(archivoTarea(root, dir, `precheck-r${n}.json`), { force: true }); } catch { /* pending attempt blocks */ } };
     const intento = randomBytes(8).toString('hex');
     let res;
     try {
+      escribir(root, marcaF, `${intento}\n`);
       estado.rondas.codigo[n] = { ...(estado.rondas.codigo[n] || {}), precheck: { intento, pendiente: true } };
       escribirJson(root, estF, estado);
       res = P.precheck(root, estado, { ronda: n, testCmd: fl['test-cmd'], skipTests: !!fl['skip-tests'], intento });
@@ -478,6 +526,7 @@ function precheckCmd(root, pos, fl) {
         escribirJson(root, preF, res.informe);
         estado.rondas.codigo[n] = { ...estado.rondas.codigo[n], precheck: { intento } };
         escribirJson(root, estF, estado);
+        rmSync(archivoTarea(root, dir, `precheck-r${n}.pendiente`), { force: true });
       }
     } catch (e) {
       invalidar();
@@ -535,7 +584,7 @@ function revisar(root, pos, fl) {
   };
   // The branch first; then the precheck, its link to the last attempt and the plan are read under the
   // lock, so no other writer can replace them between the check and the seal.
-  return fase(root, `revisar-${modo}`, abrir, ({ dir, estado, n, p }) => {
+  return fase(root, `revisar-${modo}`, fl, abrir, ({ dir, estado, n, p }) => {
     const rc = compuertaRama(root, estado);
     if (rc) return rc;
     const rondas = estado.rondas[modo];
@@ -549,6 +598,10 @@ function revisar(root, pos, fl) {
     let planTexto;
     let archivosTocados = [];
     if (modo === 'codigo') {
+      // A precheck that started and did not finish (its mark survives any failed estado.json write).
+      if (existsSync(archivoTarea(root, dir, `precheck-r${n}.pendiente`))) {
+        return fallo('RSC_ROLES_PRECHECK_REQUIRED', `hay un precheck de la ronda ${n} sin terminar (precheck-r${n}.pendiente); repite el precheck`);
+      }
       const preF = archivoTarea(root, dir, `precheck-r${n}.json`);
       let pre = null;
       try { preRaw = readFileSync(preF, 'utf8'); pre = JSON.parse(preRaw); } catch { pre = null; }
@@ -639,6 +692,8 @@ function revisar(root, pos, fl) {
       // The branch is signed: the seal is valid only on it (or on a confirmed detached HEAD).
       rama: asignada.nombre,
       ramaEstado: asignada.nombre === null ? 'detached' : 'rama',
+      // compuertaRama compared it, under this lock, with the exact name of the active branch.
+      ramaExacta: true,
       veredicto_revisor: revision.veredicto,
       veredicto_efectivo: ef.veredicto,
       motivo: ef.motivo,
@@ -701,10 +756,13 @@ function evaluarSello(root, dir, estado) {
   const er = P.estadoRama(root);
   if (er.estado === 'error') return sinGit('no se pudo leer la rama activa');
   // Seals from before the branch was signed are checked against estado.json.
-  const asignada = G.ramaAsignada(Object.hasOwn(sello, 'rama') ? sello : estado);
+  const registro = Object.hasOwn(sello, 'rama') ? sello : estado;
+  const asignada = G.ramaAsignada(registro);
   if (!asignada.ok) return mal('rama sellada sin confirmar (rama null sin HEAD separado confirmado)');
   const activa = er.estado === 'rama' ? er.nombre : null;
   if (activa !== asignada.nombre) return mal(`rama activa ${activa ?? '(detached)'}, sellada ${asignada.nombre ?? '(detached)'}`);
+  const amb = ramaAmbigua(root, registro, asignada.nombre);
+  if (amb) return { codigo: 2, motivo: amb.mensaje, ronda: n, error: amb.error };
   const sucios = P.cambiosArbol(root);
   if (sucios === null) return sinGit('git status falló');
   if (sucios.length) return mal('el árbol tiene cambios sin commit');

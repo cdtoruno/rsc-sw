@@ -67,8 +67,32 @@ const { syncBuiltinESMExports } = require('node:module');
 const { pathToFileURL } = require('node:url');
 const rsc = process.argv[2];
 process.argv.splice(1, 1);
-const real = { read: fs.readFileSync, link: fs.linkSync, unlink: fs.unlinkSync, write: fs.writeFileSync, rm: fs.rmSync, spawn: cp.spawnSync };
+const real = { read: fs.readFileSync, link: fs.linkSync, unlink: fs.unlinkSync, write: fs.writeFileSync, rm: fs.rmSync, spawn: cp.spawnSync, open: fs.openSync, close: fs.closeSync };
 const E = process.env;
+// JSON files are written through a descriptor opened with O_EXCL: the fakes below see its path.
+const abiertos = new Map();
+fs.openSync = function (p, ...r) { const fd = real.open.call(this, p, ...r); abiertos.set(fd, String(p)); return fd; };
+fs.closeSync = function (fd, ...r) { abiertos.delete(fd); return real.close.call(this, fd, ...r); };
+const ruta = (p) => (typeof p === 'number' ? abiertos.get(p) || '' : String(p));
+// The first N random 6-byte temp-name suffixes are fixed (abababababab): a deterministic collision.
+if (E.FAKE_TMP_FIJO) {
+  const crypto = require('node:crypto');
+  const rb = crypto.randomBytes;
+  let fijos = 0;
+  crypto.randomBytes = function (n, ...r) {
+    if (n === 6 && !r.length && ++fijos <= Number(E.FAKE_TMP_FIJO)) return Buffer.alloc(6, 0xab);
+    return rb.call(this, n, ...r);
+  };
+}
+// A copy of the writer lock as published (what a contender would read), for the file given.
+if (E.FAKE_LOCK_COPIA) {
+  const previo = fs.linkSync;
+  fs.linkSync = function (a, b) {
+    const r = previo.call(this, a, b);
+    if (esLock(b)) real.write(E.FAKE_LOCK_COPIA, real.read(b, 'utf8'));
+    return r;
+  };
+}
 let G = null;
 const esLock = (p) => String(p).endsWith('.writer.lock');
 let lecturas = 0;
@@ -123,7 +147,7 @@ if (E.FAKE_GIT_FAIL) cp.spawnSync = function (cmd, args, ...r) {
 };
 // A write that fails before truncating the file (EACCES), for the file whose path ends as given.
 if (E.FAKE_WRITE_FAIL) fs.writeFileSync = function (p, ...r) {
-  if (String(p).endsWith(E.FAKE_WRITE_FAIL)) throw Object.assign(new Error('EACCES simulado'), { code: 'EACCES' });
+  if (ruta(p).endsWith(E.FAKE_WRITE_FAIL)) throw Object.assign(new Error('EACCES simulado'), { code: 'EACCES' });
   return real.write.call(this, p, ...r);
 };
 // A write that fails (EIO) AFTER writing half of its data, on the Nth write (FAKE_WRITE_PARTIAL_DESDE,
@@ -132,7 +156,7 @@ let parciales = 0;
 if (E.FAKE_WRITE_PARTIAL) {
   const previa = fs.writeFileSync;
   fs.writeFileSync = function (p, data, ...r) {
-    if (String(p).endsWith(E.FAKE_WRITE_PARTIAL) && ++parciales === Number(E.FAKE_WRITE_PARTIAL_DESDE || 1)) {
+    if (ruta(p).endsWith(E.FAKE_WRITE_PARTIAL) && ++parciales === Number(E.FAKE_WRITE_PARTIAL_DESDE || 1)) {
       const t = String(data);
       previa.call(this, p, t.slice(0, Math.floor(t.length / 2)), ...r);
       throw Object.assign(new Error('EIO simulado tras una escritura parcial'), { code: 'EIO' });
@@ -1520,4 +1544,186 @@ test('7f · la rama es el nombre exacto de Git: U+00A0 final distingue ramas y b
   assert.match(r.err, /RSC_ROLES_GIT/);
   assert.equal(llamadas(dir).length, 1);
   assert.equal(roles(dir, ['verificar-sello', 't1']).code, 2);
+});
+
+test('2g · R1-RAIZ-RIESGO-AUTOMATICO: sin --riesgo, una raíz con espacio o CR final no lee la política del hermano y da alto', () => {
+  if (process.platform === 'win32') return; // Windows does not allow a directory name ending in a space or CR.
+  const crear = (d, rules) => {
+    mkdirSync(d);
+    g(d, 'init', '-q', '-b', 'main');
+    commit(d, { '.rsc-risk.json': JSON.stringify({ version: 1, rules }), 'src/orders.js': 'module.exports = 1;\n' }, 'base');
+    return d;
+  };
+  for (const [nombre, etiqueta] of [['repo ', 'espacio'], ['repo\r', 'CR']]) {
+    const padre = mkdtempSync(join(tmpdir(), 'roles hermanos '));
+    const hermano = crear(join(padre, 'repo'), []);
+    const propio = crear(join(padre, nombre), [{ class: 'pedidos', tier: 2, path: '^src/orders\\.js$' }]);
+    assert.ok(JSON.parse(risk(hermano, ['src/orders.js', '--json']).out).tier < 2, `${etiqueta}: the sibling's policy alone is not tier 2`);
+    const n = roles(propio, ['nueva', 't1', '--rutas', 'src/orders.js']);
+    assert.equal(n.code, 0, `${etiqueta}: ${n.all}`);
+    const e = estadoDe(propio, 't1');
+    assert.equal(e.riesgo, 'alto', `${etiqueta}: ${e.riesgoFuente}`);
+    escribir(propio, 't1', 'encargo-r1.md', 'x');
+    const x = roles(propio, ['ejecutar', 't1', '--ronda', '1']);
+    assert.equal(x.code, 2, `${etiqueta}: ${x.all}`);
+    assert.match(x.err, /RSC_ROLES_PLAN_REQUIRED/, etiqueta);
+    assert.equal(llamadas(propio).length, 0, etiqueta);
+    assert.equal(existsSync(join(hermano, '.rsc', 'roles')), false, etiqueta);
+  }
+});
+
+// Rewrites a task and its round-1 code seal as 0cef050 wrote them: the branch name trimmed and no
+// `ramaExacta` (the seal re-signed and re-bound, as that version would have produced them).
+function historica(dir, id, rama) {
+  const T = tarea(dir, id);
+  const est = estadoDe(dir, id);
+  delete est.ramaExacta;
+  est.rama = rama;
+  const s = JSON.parse(leer(dir, id, 'sello-r1.json'));
+  delete s.ramaExacta;
+  delete s.firma;
+  s.rama = rama;
+  s.firma = G.firmar(s);
+  const raw = `${JSON.stringify(s, null, 2)}\n`;
+  writeFileSync(join(T, 'sello-r1.json'), raw);
+  est.rondas.codigo[1].sello_sha256 = G.sha256(raw);
+  writeFileSync(join(T, 'estado.json'), `${JSON.stringify(est, null, 2)}\n`);
+}
+
+test('7g · R1-RAMA-REGISTROS-HISTORICOS: una tarea y un sello sin ramaExacta creados en rama+U+00A0 no valen en la homónima', () => {
+  const dir = repo();
+  const nbsp = 'rama ';
+  g(dir, 'checkout', '-q', '-b', nbsp);
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+  commit(dir, { 'src/app.js': 'module.exports = 2;\n' });
+  assert.equal(roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests']).code, 0);
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() }).code, 0);
+  historica(dir, 't1', 'rama');
+  g(dir, 'branch', 'rama');
+  g(dir, 'checkout', '-q', 'rama');
+  assert.equal(g(dir, 'rev-parse', 'HEAD'), g(dir, 'rev-parse', nbsp), 'same HEAD, only the name differs');
+  const v = roles(dir, ['verificar-sello', 't1']);
+  assert.equal(v.code, 2, v.all);
+  assert.match(v.err, /RSC_ROLES_BRANCH .*ambigua/);
+  assert.equal(JSON.parse(roles(dir, ['estado', 't1', '--json']).out).puede_publicar, false);
+  escribir(dir, 't1', 'encargo-r2.md', 'x');
+  for (const args of [['plan', 't1', '--ronda', '1'], ['ejecutar', 't1', '--ronda', '2'], ['revisar', 't1', '--ronda', '2']]) {
+    const r = roles(dir, args, { FAKE_EXEC: 'none', FAKE_REVIEW: informe() });
+    assert.equal(r.code, 2, `${args[0]}: ${r.all}`);
+    assert.match(r.err, /RSC_ROLES_BRANCH/, args[0]);
+  }
+  assert.equal(llamadas(dir).length, 1, 'only the review made before the homonym existed');
+  // The same historical record without a homonym keeps working (like this repository's own tasks).
+  g(dir, 'branch', '-D', nbsp);
+  assert.equal(roles(dir, ['verificar-sello', 't1']).code, 0);
+  assert.equal(JSON.parse(roles(dir, ['estado', 't1', '--json']).out).puede_publicar, true);
+  const p = roles(dir, ['plan', 't1', '--ronda', '1'], { FAKE_EXEC: 'none' });
+  assert.equal(p.code, 0, p.all);
+  assert.equal(llamadas(dir).length, 2);
+  if (process.platform === 'linux') {
+    // A local branch that is not valid UTF-8 could hide a homonym: RSC_ROLES_GIT, never accepted.
+    const s = spawnSync('/bin/sh', ['-c', 'git branch "$(printf "x\\377")"'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(s.status, 0, s.stderr);
+    const vs = roles(dir, ['verificar-sello', 't1']);
+    assert.equal(vs.code, 2, vs.all);
+    assert.match(vs.err, /RSC_ROLES_GIT/);
+    const pl = roles(dir, ['plan', 't1', '--ronda', '1'], { FAKE_EXEC: 'none' });
+    assert.equal(pl.code, 2, pl.all);
+    assert.match(pl.err, /RSC_ROLES_GIT/);
+    assert.equal(llamadas(dir).length, 2);
+    assert.equal(spawnSync('/bin/sh', ['-c', 'git branch -D "$(printf "x\\377")"'], { cwd: dir }).status, 0);
+  }
+  // A historical name that trim() would still change cannot come from the trimming reader.
+  g(dir, 'checkout', '-q', '-b', nbsp);
+  const est = estadoDe(dir, 't1');
+  est.rama = nbsp;
+  writeFileSync(join(tarea(dir, 't1'), 'estado.json'), JSON.stringify(est));
+  const r = roles(dir, ['plan', 't1', '--ronda', '1'], { FAKE_EXEC: 'none' });
+  assert.equal(r.code, 2, r.all);
+  assert.match(r.err, /RSC_ROLES_BRANCH .*recortables/);
+  assert.equal(llamadas(dir).length, 2);
+  // New tasks and seals carry the mark of the exact reader.
+  assert.equal(roles(dir, ['nueva', 't2', '--riesgo', 'normal']).code, 0);
+  assert.equal(estadoDe(dir, 't2').ramaExacta, true);
+  assert.equal(JSON.parse(leer(listo(), 't1', 'estado.json')).ramaExacta, true);
+});
+
+test('6n · R1-TEMPORAL-PROPIEDAD: un temporal ajeno con el mismo nombre nunca se borra; un fallo propio solo retira el suyo', () => {
+  const ajeno = `.tmp-${'ab'.repeat(6)}-estado.json`;
+  const casos = [
+    ['reintento', { FAKE_TMP_FIJO: '1' }, 0, null],
+    ['colisiones', { FAKE_TMP_FIJO: '99' }, 2, /EEXIST/],
+    ['parcial', { FAKE_TMP_FIJO: '1', FAKE_WRITE_PARTIAL: 'estado.json' }, 2, /EIO simulado/],
+  ];
+  for (const [caso, env, codigo, error] of casos) {
+    const dir = listo();
+    const T = tarea(dir, 't1');
+    writeFileSync(join(T, ajeno), 'CENTINELA ajeno\n');
+    const antes = readFileSync(join(T, 'estado.json'), 'utf8');
+    const p = roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests'], env, { hook: true });
+    assert.equal(p.code, codigo, `${caso}: ${p.all}`);
+    if (error) assert.match(p.err, error, caso);
+    assert.equal(readFileSync(join(T, ajeno), 'utf8'), 'CENTINELA ajeno\n', `${caso}: the colliding file keeps its bytes`);
+    assert.deepEqual(readdirSync(T).filter((n) => n.startsWith('.')), [ajeno], `${caso}: no temp file of its own left`);
+    if (codigo === 0) {
+      assert.equal(estadoDe(dir, 't1').rondas.codigo[1].precheck.intento, JSON.parse(leer(dir, 't1', 'precheck-r1.json')).intento, caso);
+    } else {
+      assert.equal(readFileSync(join(T, 'estado.json'), 'utf8'), antes, `${caso}: the previous estado.json, byte for byte`);
+    }
+  }
+});
+
+test('6o · R1-PRECHECK-FALLO-INICIAL: si fallan el estado.json inicial y el borrado del verde anterior, revisar sigue bloqueado', () => {
+  const dir = listo();
+  const T = tarea(dir, 't1');
+  const f = join(T, 'precheck-r1.json');
+  const marca = join(T, 'precheck-r1.pendiente');
+  const verde = readFileSync(f, 'utf8');
+  const antes = readFileSync(join(T, 'estado.json'), 'utf8');
+  const p = roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests'], { FAKE_WRITE_FAIL: 'estado.json', FAKE_RM_FAIL: 'precheck-r1.json' }, { hook: true });
+  assert.equal(p.code, 2, p.all);
+  assert.match(p.err, /EACCES simulado/);
+  assert.equal(readFileSync(join(T, 'estado.json'), 'utf8'), antes, 'estado.json readable, with its earlier history');
+  assert.equal(readFileSync(f, 'utf8'), verde, 'the earlier green report could not be removed');
+  const r = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(r.code, 2, r.all);
+  assert.match(r.err, /RSC_ROLES_PRECHECK_REQUIRED/);
+  assert.equal(llamadas(dir, 'revisor').length, 0);
+  assert.equal(existsSync(marca), true);
+  // A linked mark is refused, never followed nor removed.
+  const victima = join(mkdtempSync(join(tmpdir(), 'roles victima ')), 'victima');
+  writeFileSync(victima, 'intacta\n');
+  rmSync(marca);
+  symlinkSync(victima, marca);
+  for (const args of [['revisar', 't1', '--ronda', '1'], ['precheck', 't1', '--ronda', '1', '--skip-tests']]) {
+    const x = roles(dir, args, { FAKE_REVIEW: informe() });
+    assert.equal(x.code, 2, `${args[0]}: ${x.all}`);
+    assert.match(x.err, /RSC_ROLES_PATH_ESCAPE/, args[0]);
+    assert.equal(lstatSync(marca).isSymbolicLink(), true, args[0]);
+  }
+  assert.equal(readFileSync(victima, 'utf8'), 'intacta\n');
+  assert.equal(llamadas(dir, 'revisor').length, 0);
+  rmSync(marca);
+  writeFileSync(marca, 'x\n');
+  assert.equal(roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() }).code, 2);
+  assert.equal(roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests']).code, 0);
+  assert.equal(existsSync(marca), false, 'a finished precheck removes the mark');
+  const ok = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(ok.code, 0, ok.all);
+  assert.equal(llamadas(dir, 'revisor').length, 1);
+});
+
+test('5k · R1-LOCK-RONDA-INFORMADA: sin --ronda el lock no anuncia la ronda provisional; con --ronda, la indicada', () => {
+  const dir = repo();
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+  const copia = join(mkdtempSync(join(tmpdir(), 'roles lock ')), 'lock.json');
+  const sin = roles(dir, ['plan', 't1'], { FAKE_EXEC: 'none', FAKE_LOCK_COPIA: copia }, { hook: true });
+  assert.equal(sin.code, 0, sin.all);
+  const l1 = JSON.parse(readFileSync(copia, 'utf8'));
+  assert.equal(l1.fase, 'plan');
+  assert.equal(l1.tarea, 't1');
+  assert.equal(Object.hasOwn(l1, 'ronda'), false, JSON.stringify(l1));
+  const con = roles(dir, ['plan', 't1', '--ronda', '1'], { FAKE_EXEC: 'none', FAKE_LOCK_COPIA: copia }, { hook: true });
+  assert.equal(con.code, 0, con.all);
+  assert.equal(JSON.parse(readFileSync(copia, 'utf8')).ronda, 1);
 });
