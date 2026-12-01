@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from './helpers/scratch.js';
 import * as G from '../scripts/lib/roles-gates.js';
-import { contarPruebas, lineasAnadidas } from '../scripts/lib/roles-precheck.js';
+import { contarPruebas, diagnosticosCheck, lineasAnadidas } from '../scripts/lib/roles-precheck.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RSC = join(ROOT, 'scripts', 'rsc.js');
@@ -66,7 +66,7 @@ const { syncBuiltinESMExports } = require('node:module');
 const { pathToFileURL } = require('node:url');
 const rsc = process.argv[2];
 process.argv.splice(1, 1);
-const real = { read: fs.readFileSync, link: fs.linkSync, unlink: fs.unlinkSync, write: fs.writeFileSync, spawn: cp.spawnSync };
+const real = { read: fs.readFileSync, link: fs.linkSync, unlink: fs.unlinkSync, write: fs.writeFileSync, rm: fs.rmSync, spawn: cp.spawnSync };
 const E = process.env;
 let G = null;
 const esLock = (p) => String(p).endsWith('.writer.lock');
@@ -122,6 +122,15 @@ if (E.FAKE_WRITE_FAIL) fs.writeFileSync = function (p, ...r) {
   if (String(p).endsWith(E.FAKE_WRITE_FAIL)) throw Object.assign(new Error('EACCES simulado'), { code: 'EACCES' });
   return real.write.call(this, p, ...r);
 };
+// A removal that fails (EACCES) for the file whose path ends as given: rmSync and unlinkSync.
+if (E.FAKE_RM_FAIL) {
+  const denegar = (orig) => function (p, ...r) {
+    if (String(p).endsWith(E.FAKE_RM_FAIL)) throw Object.assign(new Error('EACCES simulado al borrar'), { code: 'EACCES' });
+    return orig.call(this, p, ...r);
+  };
+  fs.rmSync = denegar(real.rm);
+  fs.unlinkSync = denegar(real.unlink);
+}
 syncBuiltinESMExports();
 const url = pathToFileURL(rsc);
 import(new URL('./lib/roles-gates.js', url).href)
@@ -1176,6 +1185,115 @@ test('7e(i) · ejecutar exige HEAD antes y después del Ejecutor; revisar y veri
     assert.doesNotMatch(x.err, /RSC_ROLES_SEAL_INVALID/, modo);
   }
   assert.equal(roles(v, ['verificar-sello', 'rs']).code, 0);
+});
+
+test('6j · si fallan la escritura del informe nuevo y el borrado del anterior, revisar sigue bloqueado hasta un precheck nuevo', () => {
+  const falla = `${JSON.stringify(process.execPath)} -e "process.exit(1)"`;
+  const casos = [
+    ['escritura', ['--test-cmd', falla], { FAKE_WRITE_FAIL: 'precheck-r1.json' }, /EACCES simulado/],
+    ['operativo', ['--skip-tests'], { FAKE_GIT_FAIL: 'nombres:128' }, /RSC_ROLES_GIT/],
+  ];
+  for (const [caso, extra, env, error] of casos) {
+    const dir = listo();
+    const f = join(tarea(dir, 't1'), 'precheck-r1.json');
+    const verde = readFileSync(f, 'utf8');
+    const p = roles(dir, ['precheck', 't1', '--ronda', '1', ...extra], { ...env, FAKE_RM_FAIL: 'precheck-r1.json' }, { hook: true });
+    assert.equal(p.code, 2, `${caso}: ${p.all}`);
+    assert.match(p.err, error, caso);
+    assert.doesNotMatch(p.err, /al borrar/, `${caso}: the removal error does not hide the original one`);
+    // Same HEAD and the earlier green report is still on disk byte for byte: it must not be accepted.
+    assert.equal(readFileSync(f, 'utf8'), verde, caso);
+    assert.equal(estadoDe(dir, 't1').rondas.codigo[1].precheck.pendiente, true, caso);
+    const r = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() });
+    assert.equal(r.code, 2, `${caso}: ${r.all}`);
+    assert.match(r.err, /RSC_ROLES_PRECHECK_REQUIRED/, caso);
+    assert.equal(llamadas(dir, 'revisor').length, 0, caso);
+    assert.equal(roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests']).code, 0, caso);
+    const ok = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() });
+    assert.equal(ok.code, 0, `${caso}: ${ok.all}`);
+    assert.equal(llamadas(dir, 'revisor').length, 1, caso);
+  }
+  // A report from an earlier finished attempt (restored after a newer one) is not the linked one.
+  const dir = listo();
+  const f = join(tarea(dir, 't1'), 'precheck-r1.json');
+  const viejo = readFileSync(f, 'utf8');
+  assert.equal(roles(dir, ['precheck', 't1', '--ronda', '1', '--skip-tests']).code, 0);
+  writeFileSync(f, viejo);
+  const r = roles(dir, ['revisar', 't1', '--ronda', '1'], { FAKE_REVIEW: informe() });
+  assert.equal(r.code, 2, r.all);
+  assert.match(r.err, /RSC_ROLES_PRECHECK_REQUIRED/);
+  assert.equal(llamadas(dir, 'revisor').length, 0);
+});
+
+test('6k · un commit raíz importado se inspecciona aunque log.showRoot=false', () => {
+  const dir = repo();
+  g(dir, 'config', 'log.showRoot', 'false');
+  assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+  const otro = mkdtempSync(join(tmpdir(), 'roles importado '));
+  g(otro, 'init', '-q', '-b', 'main');
+  const secreto = ['sk', 'R0t'.repeat(9)].join('-');
+  const raiz = commit(otro, { 'vendor/cfg.js': `module.exports = { token: "${secreto}" };\n` }, 'raíz importada');
+  commit(otro, { 'vendor/cfg.js': null, 'vendor/ok.js': 'module.exports = 0;\n' }, 'quita cfg');
+  g(dir, 'fetch', '-q', otro, 'main:importada');
+  g(dir, 'merge', '-q', '--allow-unrelated-histories', '--no-edit', 'importada');
+  assert.equal(g(dir, 'rev-list', '--max-parents=0', 'HEAD').split('\n').includes(raiz), true);
+  const r = roles(dir, ['precheck', 't1', '--skip-tests']);
+  assert.equal(r.code, 1, r.all);
+  const raw = leer(dir, 't1', 'precheck-r1.json');
+  assert.deepEqual(JSON.parse(raw).bloqueantes.filter((b) => b.regla === 'SECRETO'), [
+    { regla: 'SECRETO', tipo: 'token_sk', ubicacion: 'vendor/cfg.js:1', commit: raiz.slice(0, 10) },
+  ]);
+  for (const texto of [r.out, r.err, raw]) assert.equal(texto.includes(secreto), false);
+});
+
+test('6l · rutas con U+2028 y U+2029: diff agregado, git show y DIFF_CHECK conservan ruta y línea exactas', () => {
+  for (const sep of [' ', ' ']) {
+    const dir = repo();
+    assert.equal(roles(dir, ['nueva', 't1', '--riesgo', 'normal']).code, 0);
+    const ruta = `test/a${sep}b.test.js`;
+    const ws = `src/w${sep}s.js`;
+    const secreto = ['sk', 'U2u'.repeat(9)].join('-');
+    const salto = ['test', 'skip'].join('.');
+    const c = commit(dir, { [ruta]: `const test = require('node:test');\n${salto}('x', () => {});\nconst k = "${secreto}";\n`, [ws]: 'const a = 1; \n' });
+    const r = roles(dir, ['precheck', 't1', '--skip-tests']);
+    const etiqueta = `U+${sep.codePointAt(0).toString(16)}`;
+    assert.equal(r.code, 1, `${etiqueta}: ${r.all}`);
+    const raw = leer(dir, 't1', 'precheck-r1.json');
+    const bl = JSON.parse(raw).bloqueantes;
+    assert.deepEqual(bl.filter((b) => b.regla === 'SKIP_ANADIDO'), [{ regla: 'SKIP_ANADIDO', ubicacion: `${ruta}:2` }], etiqueta);
+    assert.deepEqual(bl.filter((b) => b.regla === 'SECRETO'), [
+      { regla: 'SECRETO', tipo: 'token_sk', ubicacion: `${ruta}:3`, commit: null },
+      { regla: 'SECRETO', tipo: 'token_sk', ubicacion: `${ruta}:3`, commit: c.slice(0, 10) },
+    ], etiqueta);
+    const dc = bl.filter((b) => b.regla === 'DIFF_CHECK');
+    assert.equal(dc.length, 1, etiqueta);
+    assert.deepEqual(dc[0].ubicaciones, [`${ws}:1: trailing whitespace.`], etiqueta);
+    for (const texto of [r.out, r.err, raw]) assert.equal(texto.includes(secreto), false);
+    // The parsers alone, unquoted and quoted headers included.
+    assert.deepEqual(lineasAnadidas(`diff --git a/x b/x\n+++ b/d${sep}e.js\n@@ -0,0 +1 @@\n+uno\n`), [{ archivo: `d${sep}e.js`, linea: 1, texto: 'uno' }], etiqueta);
+    assert.deepEqual(lineasAnadidas(`diff --git a/x b/x\n+++ "b/d${sep}e\\tf.js"\t\n@@ -0,0 +1 @@\n+uno\n`), [{ archivo: `d${sep}e\tf.js`, linea: 1, texto: 'uno' }], etiqueta);
+    assert.deepEqual(diagnosticosCheck(`w${sep}s.js:7: trailing whitespace.\n+x \n`), [`w${sep}s.js:7: trailing whitespace.`], etiqueta);
+  }
+});
+
+test('2f · la raíz conserva el espacio final de su nombre: nueva no escribe en el repositorio hermano', () => {
+  if (process.platform === 'win32') return; // Windows does not allow a directory name ending in a space.
+  const padre = mkdtempSync(join(tmpdir(), 'roles hermanos '));
+  const crear = (nombre) => {
+    const d = join(padre, nombre);
+    mkdirSync(d);
+    g(d, 'init', '-q', '-b', 'main');
+    writeFileSync(join(d, 'README.md'), '# demo\n');
+    g(d, 'add', '-A');
+    g(d, 'commit', '-q', '-m', 'base');
+    return d;
+  };
+  const hermano = crear('repo');
+  const propio = crear('repo ');
+  const r = roles(propio, ['nueva', 't1', '--riesgo', 'normal']);
+  assert.equal(r.code, 0, r.all);
+  assert.equal(existsSync(join(tarea(propio, 't1'), 'estado.json')), true);
+  assert.equal(existsSync(join(hermano, '.rsc', 'roles')), false);
 });
 
 test('gates · parche: una cabecera +++ sin prefijo b/ se rechaza; /dev/null no', () => {

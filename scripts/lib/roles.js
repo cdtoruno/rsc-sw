@@ -6,6 +6,7 @@
 // Spec: roles/README.md.
 
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -425,12 +426,22 @@ function precheckCmd(root, pos, fl) {
   // Checked before anything runs: a linked report is refused, never followed nor removed.
   const preF = archivoTarea(root, dir, `precheck-r${n}.json`);
   // An open round (sealed ones were refused above): a precheck that does not finish, or whose report
-  // cannot be published, leaves no earlier green report alive for `revisar`.
-  const invalidar = () => { rmSync(archivoTarea(root, dir, `precheck-r${n}.json`), { force: true }); };
+  // cannot be published, leaves no earlier green report alive for `revisar`. The attempt is recorded
+  // as pending in estado.json BEFORE anything runs and linked to its report only once published, so
+  // `revisar` refuses an earlier report even if it could not be removed (the removal is best-effort).
+  const estF = join(dir, 'estado.json');
+  const invalidar = () => { try { rmSync(archivoTarea(root, dir, `precheck-r${n}.json`), { force: true }); } catch { /* pending attempt blocks */ } };
+  const intento = randomBytes(8).toString('hex');
   let res;
   try {
-    res = P.precheck(root, estado, { ronda: n, testCmd: fl['test-cmd'], skipTests: !!fl['skip-tests'] });
-    if (!res.error) escribirJson(root, preF, res.informe);
+    estado.rondas.codigo[n] = { ...(estado.rondas.codigo[n] || {}), precheck: { intento, pendiente: true } };
+    escribirJson(root, estF, estado);
+    res = P.precheck(root, estado, { ronda: n, testCmd: fl['test-cmd'], skipTests: !!fl['skip-tests'], intento });
+    if (!res.error) {
+      escribirJson(root, preF, res.informe);
+      estado.rondas.codigo[n] = { ...estado.rondas.codigo[n], precheck: { intento } };
+      escribirJson(root, estF, estado);
+    }
   } catch (e) {
     invalidar();
     throw e;
@@ -498,6 +509,11 @@ function revisar(root, pos, fl) {
     try { preRaw = readFileSync(preF, 'utf8'); pre = JSON.parse(preRaw); } catch { pre = null; }
     if (!pre) return fallo('RSC_ROLES_PRECHECK_REQUIRED', `falta precheck-r${n}.json (rsc-sw roles precheck ${estado.id} --ronda ${n}); el Revisor no se llama`);
     if (!G.verificarFirma(pre, 'sha256')) return fallo('RSC_ROLES_PRECHECK_REQUIRED', `precheck-r${n}.json fue alterado; repite el precheck`);
+    // Only the report of the last precheck that finished (tasks from before the link: neither side has it).
+    const vinculo = rondas[n]?.precheck;
+    if (vinculo?.pendiente || (vinculo?.intento ?? null) !== (pre.intento ?? null)) {
+      return fallo('RSC_ROLES_PRECHECK_REQUIRED', `precheck-r${n}.json no es el del último precheck terminado de la ronda ${n}; repite el precheck`);
+    }
     if (pre.listo_para_revisor !== true) return fallo('RSC_ROLES_PRECHECK_REQUIRED', `precheck-r${n}.json tiene bloqueantes; corrige y repite el precheck`);
     if (pre.head !== head) return fallo('RSC_ROLES_PRECHECK_REQUIRED', `HEAD cambió desde el precheck (${String(pre.head).slice(0, 12)} → ${head.slice(0, 12)}); repite el precheck`);
     const sucios = P.cambiosArbol(root);
@@ -707,7 +723,9 @@ export async function runRoles(args, { cwd = process.cwd() } = {}) {
   if (!Object.hasOwn(COMANDOS, sub)) { process.stderr.write(`RSC_ROLES_USAGE subcomando desconocido: ${sub}\n${AYUDA}\n`); return 2; }
   const top = P.git(cwd, ['rev-parse', '--show-toplevel']);
   if (!top.ok) return fallo('RSC_ROLES_NOT_A_REPO', 'ejecuta rsc-sw roles dentro de un repositorio git');
-  const root = top.out.trim();
+  // Only Git's line terminator is removed: a trailing space belongs to the directory name.
+  const root = top.out.replace(/\r?\n$/, '');
+  if (!root) return fallo('RSC_ROLES_NOT_A_REPO', 'git no devolvió la raíz del repositorio');
   try {
     return await COMANDOS[sub](root, pos, fl, { cwd });
   } catch (e) {

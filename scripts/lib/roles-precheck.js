@@ -76,7 +76,8 @@ const desescapar = (s) => s.replace(/\\([0-3][0-7]{2}|[abfnrtv"\\])/g, (_, c) =>
 
 // Added lines of a unified diff, with their path and line number in the new file. The patch must use
 // the a/ b/ prefixes the callers force; any other `+++` header throws RSC_ROLES_PATCH_FORMAT instead
-// of silently skipping the file. Git may end the header with a delimiting tab, quoted or not.
+// of silently skipping the file. Git may end the header with a delimiting tab, quoted or not. Lines
+// are split on LF only: U+2028/U+2029 (which `.` excludes) are path characters with core.quotePath=false.
 export function lineasAnadidas(diff) {
   const out = [];
   let cur = null;
@@ -86,8 +87,8 @@ export function lineasAnadidas(diff) {
     if (line.startsWith('diff --git ')) { header = true; cur = null; continue; }
     if (header) {
       if (line.startsWith('+++ ')) {
-        const q = /^\+\+\+ "b\/((?:[^"\\]|\\.)*)"\t?$/.exec(line);
-        const m = q ? [null, desescapar(q[1])] : /^\+\+\+ b\/(.+?)\t?$/.exec(line);
+        const q = /^\+\+\+ "b\/((?:[^"\\]|\\[^\n])*)"\t?$/.exec(line);
+        const m = q ? [null, desescapar(q[1])] : /^\+\+\+ b\/([^\n]+?)\t?$/.exec(line);
         if (!m && line !== '+++ /dev/null') throw Object.assign(new Error('cabecera +++ no reconocida en el parche'), { code: 'RSC_ROLES_PATCH_FORMAT' });
         cur = m ? m[1] : null;
       }
@@ -241,9 +242,10 @@ function sintaxis(root, archivos, avisos) {
 // Messages of `git diff --check` (ws.c whitespace_error_string, diff.c checkdiff_consume and
 // builtin_checkdiff). A diagnostic is recognised by its END, never by its first character: a file may
 // be called `-x.js`, `+x.js` or ` x.js`. After each whitespace diagnostic git prints the added line
-// (`+…`), which is skipped; the conflict marker and `new blank line at EOF` have none.
+// (`+…`), which is skipped; the conflict marker and `new blank line at EOF` have none. The name is
+// anything but LF: U+2028/U+2029 may appear literally in it.
 const WS = '(?:trailing whitespace|new blank line at EOF|space before tab in indent|indent with spaces|tab in indent)';
-const DIAG = new RegExp(`^.+:\\d+: (?:leftover conflict marker|${WS}(?:, ${WS})*\\.)$`);
+const DIAG = new RegExp(`^[^\\n]+:\\d+: (?:leftover conflict marker|${WS}(?:, ${WS})*\\.)$`);
 const SIN_CONTENIDO = /: (?:leftover conflict marker|new blank line at EOF\.)$/;
 export function diagnosticosCheck(out) {
   const res = [];
@@ -268,7 +270,7 @@ function unicos(lista) {
 }
 
 // → { informe } or { error, mensaje } (operational: exit 2).
-export function precheck(root, estado, { ronda, testCmd, skipTests } = {}) {
+export function precheck(root, estado, { ronda, testCmd, skipTests, intento = null } = {}) {
   // An unconfirmed assignment (an older task's `rama: null`) is an operational error, before any scan
   // or test run; a mismatch between two known branches stays an ordinary RAMA blocker below.
   const asignada = ramaAsignada(estado);
@@ -319,8 +321,9 @@ export function precheck(root, estado, { ronda, testCmd, skipTests } = {}) {
   try {
     anadidas = lineasAnadidas(diff.out);
     secretos = buscarSecretos(anadidas);
+    // --root: with log.showRoot=false a root commit (an imported history) would show an empty patch.
     for (const c of commits) {
-      const show = git(root, [...PARCHE, 'show', '-m', '-U0', '--no-color', '--no-renames', '--no-ext-diff', ...PREFIJOS, '--format=', c]);
+      const show = git(root, [...PARCHE, 'show', '--root', '-m', '-U0', '--no-color', '--no-renames', '--no-ext-diff', ...PREFIJOS, '--format=', c]);
       if (!show.ok) return fallaGit('show');
       secretos.push(...buscarSecretos(lineasAnadidas(show.out), c.slice(0, 10)));
     }
@@ -337,6 +340,7 @@ export function precheck(root, estado, { ronda, testCmd, skipTests } = {}) {
     version: 1,
     id: estado.id,
     ronda,
+    intento,
     head,
     base: estado.base,
     merge_base: mb,
